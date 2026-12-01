@@ -19,7 +19,7 @@ Orden recomendado: **Odoo → Hostinger → WooCommerce → prueba**. Cada paso 
    - `ENVIO`: producto tipo servicio para los gastos de envío.
    - `CARGO`: solo si la web cobra cargos extra (*fees*).
    - Productos como la matrícula DGT o el taller: decidir si existen en Odoo.
-7. **Impuestos:** la app envía precios **sin IVA**. Los productos en Odoo deben tener IVA 21 % **no incluido en el precio**. Si hay diferencias de céntimos con cantidades mayores que 1, sube la precisión decimal *Precio de producto* a 4.
+7. **Impuestos ([D12](DECISIONES.md#d12)):** la app envía el precio **cobrado** (WooCommerce no desglosa IVA). Los productos en Odoo van **sin impuesto de venta**; si alguno lo conserva, el pedido entra con el total inflado y aparece `Total distinto` en `sync_log`. Si hay diferencias de céntimos con cantidades mayores que 1, sube la precisión decimal *Precio de producto* a 4.
 
 ## 2. Desplegar en Hostinger (subtarea 3)
 

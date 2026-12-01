@@ -20,8 +20,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:int": "vitest run --dir test/integration --exclude \"\"",
-    "test:odoo": "vitest run --dir test/contract --exclude \"\""
+    "test:int": "vitest run --mode integration",
+    "test:odoo": "vitest run --mode contract"
   },
   "dependencies": {
     "@types/node": "^22.20.5",

@@ -11,10 +11,11 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 | D5 | Núcleo + adaptadores, una instancia por cliente | 2026-11-10 | Vigente |
 | D6 | Soportar JSON-2 y JSON-RPC de Odoo | 2026-11-10 | Vigente |
 | D7 | Cola en MySQL compatible con MariaDB, sin `SKIP LOCKED` | 2026-11-10 | Vigente |
-| D8 | Precios sin IVA; Odoo aplica los impuestos | 2026-11-10 | **En revisión**: la tienda real no desglosa IVA (H12) |
+| D8 | Precios sin IVA; Odoo aplica los impuestos | 2026-11-10 | Reemplazada por D12 |
 | D9 | El cobro se queda en WooCommerce | 2026-10-22 | Vigente |
 | D10 | Alcance v1 mínimo: pedidos + stock opcional | 2026-11-10 | Vigente; cancelaciones modificadas por D11 |
 | D11 | Pedidos confirmados y también cancelados; prioridad Contabilidad | 2026-12-01 | Vigente |
+| D12 | Odoo sin IVA en los pedidos: se envía el precio cobrado tal cual | 2026-12-01 | Vigente |
 
 ---
 
@@ -102,7 +103,7 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 
 **Decisión.** `price_unit` = total de la línea sin IVA (con cupones aplicados) / cantidad. No se fija el impuesto de la línea: Odoo usa el del producto. Así no dependemos del nombre del campo de impuestos de `sale.order.line`, que ha cambiado entre versiones.
 
-> **En revisión (2026-12-01).** Los 44 pedidos reales de noviembre tienen `total_tax = 0`: WooCommerce no calcula IVA y el total cobrado es la suma de las líneas. Con esta decisión, Odoo sumaría un 21 % de más. Pendiente de confirmar con contabilidad: [PLAN-PRUEBAS.md §9](PLAN-PRUEBAS.md#9-preguntas-abiertas), pregunta 7.
+> **Reemplazada por [D12](#d12) (2026-12-01).** Los 44 pedidos reales de noviembre tienen `total_tax = 0`: WooCommerce no calcula IVA y el total cobrado es la suma de las líneas. Con esta decisión, Odoo sumaría un 21 % de más. Pendiente de confirmar con contabilidad: [PLAN-PRUEBAS.md §9](PLAN-PRUEBAS.md#9-preguntas-abiertas), pregunta 7.
 
 **Consecuencias.** Los impuestos en Odoo deben estar como **no incluidos en el precio**. Para detectar desajustes, después de crear cada pedido se compara `amount_total` con lo cobrado y se avisa si hay diferencia; no se bloquea el pedido.
 
@@ -145,3 +146,19 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
   - Tras `action_confirm`, se restaura `date_order` con la fecha de compra de WooCommerce.
 
 **Consecuencias.** Corrige que un fallo entre crear y confirmar dejara el pedido como presupuesto para siempre. Odoo tendrá muchos pedidos cancelados (sin efecto contable ni de stock). Siguen abiertos: los pedidos *Fallido*, los reembolsos y la carga de los pedidos acumulados ([PLAN-PRUEBAS.md §9](PLAN-PRUEBAS.md#9-preguntas-abiertas)). Plan de pruebas en [PLAN-PRUEBAS.md](PLAN-PRUEBAS.md).
+
+<a id="d12"></a>
+## D12. Odoo sin IVA en los pedidos: se envía el precio cobrado tal cual
+
+**Contexto.** Los 44 pedidos reales de noviembre tienen `total_tax = 0`: WooCommerce no calcula ni desglosa el IVA, y el total cobrado es la suma de las líneas (H12 en [PLAN-PRUEBAS.md](PLAN-PRUEBAS.md)). Con D8, Odoo habría sumado un 21 % de más a cada pedido.
+
+**Alternativas.**
+- Impuesto "21 % incluido en el precio" en Odoo: el total cuadra y Odoo desglosa el IVA, pero obliga a configurar bien cada producto en Odoo.
+- Calcular la base (precio / 1,21) en la integración: problemas de redondeo, y repite en código una regla fiscal.
+
+**Decisión (del cliente).** Los productos en Odoo van **sin impuesto de venta**. La integración envía `price_unit` = lo cobrado / cantidad, sin impuesto de línea (como ya hacía). Así, `amount_total` = lo cobrado, sin ningún paso extra.
+
+**Consecuencias.**
+- No hace falta cambiar código. El control de totales avisa si algún producto de Odoo conserva un impuesto (`Total distinto` en `sync_log`).
+- **Para contabilidad:** Odoo no registrará el IVA incluido en esos importes como impuesto. Si los precios de la web incluyen IVA, la cuota repercutida no aparecerá desglosada en las ventas de Odoo y habrá que tratarla aparte (declaraciones de IVA, facturas). Revisarlo junto con la pregunta 8 (quién emite la factura legal). Si se pasa a "IVA incluido en el precio" en Odoo, la integración sigue sirviendo igual: solo cambia la configuración de los productos.
+

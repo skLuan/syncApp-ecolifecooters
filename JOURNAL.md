@@ -156,3 +156,19 @@ Las decisiones de diseño con más contexto están en [docs/DECISIONES.md](docs/
 - `tsx` no ejecuta `await` de nivel superior en archivos fuera del proyecto (formato CJS): los scripts viven en `scripts/` y se ejecutan desde la raíz.
 
 **Siguiente:** llevar al cliente y a contabilidad las preguntas 6 (SKU), 7 (IVA) y 8 (quién factura) de PLAN-PRUEBAS §9; son bloqueantes. Mientras tanto, la fase 4 (integración con MariaDB) no depende de ellas. Fase 5: solo hay Odoo de producción; plan en modo seguro en §8.
+
+## 2026-12-01 — Fase 4: integración con MariaDB real; error de zona horaria en la cola
+
+**Hecho:**
+- `vitest.config.ts` con modos: `npm test` (unitarios), `npm run test:int` (`--mode integration`) y `npm run test:odoo` (`--mode contract`). El `--exclude ""` de la fase 0 no anulaba las exclusiones de la configuración: `test:int` no habría ejecutado nada.
+- `test/integration/`: BD aparte `ecolife_sync_test` (se borra y se crea en cada archivo). 14 tests:
+  - migraciones idempotentes, dedupe, payload utf8mb4, ciclo de vida, reintentos programados, `dead` → `retry`;
+  - 4 reservas simultáneas desde 2 pools sin compartir jobs; reserva caducada retomada;
+  - `id_map` upsert, `sync_log` y `sync_state`;
+  - procesador de punta a punta (processing → reinicio → webhook repetido → cancelled = 1 pedido cancelado; pedido real sin SKU → `dead` sin tocar Odoo).
+- **H16 arreglado:** `run_after` tomaba `DEFAULT CURRENT_TIMESTAMP` (zona de la sesión) y se comparaba con `UTC_TIMESTAMP()`. Con un MySQL en +02:00, un pedido nuevo esperaba 2 horas. Ahora el pool fija `SET time_zone = '+00:00'` por conexión y `enqueue` escribe `run_after = UTC_TIMESTAMP()`. El test I6 falló antes del arreglo.
+- **D12 (decisión del cliente):** Odoo sin IVA en los pedidos; se envía el precio cobrado tal cual. Reemplaza a D8. No requiere cambios de código.
+
+**Aprendido:** `timezone: 'Z'` en mysql2 solo convierte objetos `Date` en el cliente; no cambia la zona de la sesión del servidor. Cualquier `DEFAULT CURRENT_TIMESTAMP` queda en hora del servidor.
+
+**Siguiente:** el cliente migra los SKU (H11, único bloqueo); al terminar, volver a ejecutar `scripts/woo-orders-report.ts` para comprobar que no queda ninguna línea sin SKU. Fase 5 (contrato contra Odoo de producción en modo seguro) con el visto bueno de contabilidad. Comentar a contabilidad la consecuencia de D12 sobre el IVA repercutido.

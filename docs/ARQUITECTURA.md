@@ -139,7 +139,7 @@ El mapper traduce el estado de WooCommerce a un estado común; el adaptador solo
 
 ## Base de datos
 
-MariaDB en Hostinger (MySQL 8 también sirve). Todas las fechas en UTC (`timezone: 'Z'`, `UTC_TIMESTAMP()`).
+MariaDB en Hostinger (MySQL 8 también sirve). Todas las fechas en UTC: el pool fija `SET time_zone = '+00:00'` en cada conexión (el `timezone: 'Z'` de mysql2 solo afecta a la conversión de `Date`), y la cola usa `UTC_TIMESTAMP()` explícito, incluido el `run_after` al encolar.
 
 | Tabla | Para qué | Claves |
 |---|---|---|
@@ -168,7 +168,7 @@ MariaDB en Hostinger (MySQL 8 también sirve). Todas las fechas en UTC (`timezon
 | `billing.*`, NIF (meta `_billing_nif`, `billing_nif`, `_billing_vat`, `billing_vat`) | Nombre, empresa, teléfono, `vat`, dirección, país. **Solo al crear**: nunca se sobrescriben datos editados en Odoo |
 | `shipping.*` (si difiere de facturación) | Contacto hijo `type = delivery`; se reutiliza si ya existe con la misma calle y CP |
 | `line_items[].sku` | `product_id` por **Referencia interna** (`default_code`) |
-| `line_items[].total / quantity` | `price_unit` sin IVA, con cupones aplicados. Odoo aplica el impuesto del producto |
+| `line_items[].total / quantity` | `price_unit` = lo cobrado, con cupones aplicados. WooCommerce no desglosa IVA y los productos de Odoo van sin impuesto ([D12](DECISIONES.md#d12)) |
 | `shipping_lines` | Línea con el producto `ENVIO` (`ODOO_SHIPPING_PRODUCT_SKU`) |
 | `fee_lines` | Línea con el producto `CARGO` (`ODOO_FEE_PRODUCT_SKU`) |
 | Pasarela, transacción, cupones, nota del cliente | Campo `note`, para la conciliación |

@@ -1,6 +1,6 @@
 # Plan de pruebas y de trabajo
 
-Estado: **2026-12-01 — fases 0 a 3 hechas** (83 tests unitarios en verde; H1–H7 y H10 resueltos). **Los datos reales de noviembre (fase 3) revelaron dos bloqueos para producción: H11 (SKU) y H12 (IVA).** Ver §9. Este documento guía el trabajo mientras el subdominio `sync.ecolifescooters.com` no está activo. Todo lo de las fases 0 a 6 se puede hacer sin el subdominio.
+Estado: **2026-12-01 — fases 0 a 4 hechas**: 83 tests unitarios y 14 de integración en verde; H1–H7, H10, H12 y H16 resueltos. **Queda un bloqueo: H11 (SKU)**, en manos del cliente (migración de SKU en curso). Este documento guía el trabajo mientras el subdominio `sync.ecolifescooters.com` no está activo. Todo lo de las fases 0 a 6 se puede hacer sin el subdominio.
 
 ## 1. Qué cambió
 
@@ -32,10 +32,16 @@ Hallazgos en los **44 pedidos reales de noviembre** (`scripts/woo-orders-report.
 | # | Hallazgo | Impacto | Prioridad |
 |---|---|---|---|
 | H11 | **90 de 92 líneas no tienen SKU** en WooCommerce; los 44 pedidos tienen al menos una línea sin SKU. Solo `ECO-CHALECO-REFLECTANTE` y `SG-K5-PRO-LR-DGT` lo tienen. | **Hoy todos los pedidos irían a `dead`** (`productos sin SKU`). Tampoco funcionaría el stock. | **P0 bloqueante** |
-| H12 | **WooCommerce no calcula IVA**: `total_tax = 0` y sin `tax_lines` en los 44 pedidos, con `prices_include_tax: false`. El total cobrado es la suma de las líneas. Es decir, los precios de la web son finales (IVA incluido de hecho), pero WooCommerce no lo desglosa. | La premisa de [D8](DECISIONES.md#d8) (líneas sin IVA y Odoo suma el impuesto) **no se cumple**: Odoo sumaría un 21 % de más a cada pedido. | **P0 bloqueante** (contabilidad) |
+| H12 | **WooCommerce no calcula IVA**: `total_tax = 0` y sin `tax_lines` en los 44 pedidos, con `prices_include_tax: false`. El total cobrado es la suma de las líneas. Es decir, los precios de la web son finales (IVA incluido de hecho), pero WooCommerce no lo desglosa. | La premisa de [D8](DECISIONES.md#d8) (líneas sin IVA y Odoo suma el impuesto) **no se cumple**: Odoo sumaría un 21 % de más a cada pedido. | ✅ Decidido: [D12](DECISIONES.md#d12), Odoo sin IVA |
 | H13 | Volumen y mezcla: **38 de 44 pedidos son de ViaBill cancelados** (`viabill_status`: 29 `cancelled`, 5 `rejected`, 4 `pending`); 1 fallido de ViaBill (`rejected`); 5 pagados (4 Stripe, 1 PayPal). | Odoo tendrá muchos más cancelados que ventas. `viabill_status` es el dato del "por qué" que pidió el cliente | Información |
 | H14 | **PayPal** (`ppcp-gateway`) es una tercera pasarela, no documentada. 10 pedidos tienen empresa, pero **ninguno tiene NIF** (el checkout no lo pide). Todos los clientes son invitados. | Facturas B2B sin NIF; conciliación de PayPal | P1 |
 | H15 | El plugin **WooCommerce PDF Invoices** numera facturas en WooCommerce (3 pedidos completados). La **instalación en taller** (+9 a +19,99 €) va sumada dentro del precio de la línea (`_ecolife_install_cost`). Hay regalos a 0 € (28 líneas). Stripe y PayPal guardan su comisión en metas (`_stripe_fee`, `_ppcp_paypal_fees`). | Doble numeración de facturas si Odoo también factura; ingresos de servicio mezclados con producto | P1 (contabilidad) |
+
+Hallazgo de la fase 4 (MariaDB real):
+
+| # | Hallazgo | Impacto | Prioridad |
+|---|---|---|---|
+| H16 | `run_after` tomaba `DEFAULT CURRENT_TIMESTAMP`, que usa la **zona horaria de la sesión**, pero la cola compara con `UTC_TIMESTAMP()`. `timezone: 'Z'` de mysql2 no cambia la sesión. Con un MySQL en +02:00, un pedido nuevo esperaba **2 horas** antes de procesarse (test I6, en rojo antes del arreglo). | Retrasos invisibles en producción según el servidor de Hostinger | ✅ Arreglado: el pool fija `time_zone = '+00:00'` y `enqueue` escribe `run_after = UTC_TIMESTAMP()` |
 
 ## 3. Comportamiento esperado (lo que los tests fijan)
 
@@ -139,6 +145,11 @@ El `FakeOdoo` necesita recordar el `state` de cada `sale.order` y responder a `a
 | I3 | Job en `running` con reserva caducada (más de 5 min) → otro proceso lo retoma | P1 |
 | I4 | `enqueue` con `dedupeKey` repetido → `false` y una sola fila | P1 |
 | I5 | `id_map.set` dos veces con la misma clave → actualiza, no duplica | P1 |
+| I6 | Sesión de MySQL en +02:00 → un job nuevo se toma enseguida (H16) | P0 |
+| I7 | El pool de la app deja cada sesión en UTC | P1 |
+| I8 | Procesador + cola + `id_map` reales: processing → reinicio → webhook repetido → cancelled = un pedido, cancelado; pedido real sin SKU → `dead` sin tocar Odoo | P0 |
+
+Se ejecutan con `docker compose up -d && npm run test:int`, en la BD `ecolife_sync_test` (se borra y se crea en cada archivo; no toca los datos de desarrollo).
 
 ### 5.7 Contrato Odoo — `test/contract/odoo.contract.test.ts` (nuevo, opcional)
 
@@ -199,7 +210,7 @@ La meta sirve para encontrar huecos, no es un fin en sí misma. Los casos P0 de 
 | **1. Tests en rojo** ✅ | Casos P0 de §5.1–5.4 con el `FakeOdoo` con estado | — | La especificación de D11 escrita como tests |
 | **2. Implementación** ✅ | Estado común en el modelo, mapper, reconciliación en `upsertOrder`, `.env.example` (`cancelled`, `ODOO_CONFIRM_ORDERS=true`), documentación | Fase 1 | P0 en verde; H1–H5 resueltos |
 | **3. Fixtures reales** ✅ | Script de captura y anonimización; M2, M4, M5 con datos reales | Claves REST de solo lectura | Mapper probado con pedidos de verdad (H10) |
-| **4. Integración BD** | §5.6 contra MariaDB de Docker | — | Automatiza lo verificado a mano (H8) |
+| **4. Integración BD** ✅ | §5.6 contra MariaDB de Docker | — | Automatiza lo verificado a mano (H8) |
 | **5. Contrato Odoo** | §5.7. Sin base de pruebas, se hará **contra producción en modo seguro**: solo lecturas (versión, impuestos, productos, permisos) y, para K2–K4, un único pedido de prueba con prefijo `TEST-`, que se cancela al terminar y que contabilidad conoce de antemano | API key del usuario técnico + visto bueno de contabilidad para el pedido de prueba | Se confirman las suposiciones del `FakeOdoo` |
 | **6. Punta a punta local** | `replay-order` con fixtures reales contra el Odoo de pruebas; revisar a mano 10 pedidos con contabilidad. Después, **carga de noviembre** (respuesta 3) | Fases 3 y 5 | Pedidos reales en Odoo de pruebas, revisados por contabilidad |
 | **7. Stock y alertas** | §5.8 y subtarea 10 (alertas por email) | — | P2 |
@@ -219,8 +230,8 @@ Para el cliente o su contabilidad:
 
 **Bloqueantes descubiertas con los datos reales (fase 3):**
 
-6. **SKU (H11).** ¿Cómo se identifica cada producto en Odoo? Propuesta: el cliente rellena el SKU en WooCommerce (producto y variación) y la misma **Referencia interna** en Odoo; `scripts/woo-orders-report.ts` lista los productos vendidos sin SKU. Alternativa si no da tiempo: una tabla de correspondencia `product_id/variation_id` de WooCommerce → producto de Odoo, cargada en `id_map`.
-7. **IVA (H12).** ¿Los precios de la web incluyen IVA? Casi seguro que sí (venta a consumidores en España). Si es así, propuesta para contabilidad: en Odoo, impuesto **"21 % incluido en el precio"** en los productos (o forzado por la integración en cada línea), y la integración envía el precio cobrado tal cual. Así `amount_total` coincide al céntimo con lo cobrado. Hace falta reemplazar D8.
+6. **SKU (H11).** *En curso: el cliente migra los SKU (2026-12-01).* ¿Cómo se identifica cada producto en Odoo? Propuesta: el cliente rellena el SKU en WooCommerce (producto y variación) y la misma **Referencia interna** en Odoo; `scripts/woo-orders-report.ts` lista los productos vendidos sin SKU. Alternativa si no da tiempo: una tabla de correspondencia `product_id/variation_id` de WooCommerce → producto de Odoo, cargada en `id_map`.
+7. ~~**IVA (H12).**~~ **Respondida: Odoo sin IVA ([D12](DECISIONES.md#d12)).** Texto original: ¿Los precios de la web incluyen IVA? Casi seguro que sí (venta a consumidores en España). Si es así, propuesta para contabilidad: en Odoo, impuesto **"21 % incluido en el precio"** en los productos (o forzado por la integración en cada línea), y la integración envía el precio cobrado tal cual. Así `amount_total` coincide al céntimo con lo cobrado. Hace falta reemplazar D8.
 8. **Facturas (H15).** ¿Quién emite la factura legal: el plugin PDF de WooCommerce u Odoo? Si es Odoo, conviene desactivar la numeración del plugin para no tener dos series.
 
 **Producción (2026-12-01):** solo hay acceso a la base de **producción** de Odoo; no se puede crear otra. Consecuencias para la fase 5 en §8.

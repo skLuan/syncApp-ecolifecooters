@@ -78,8 +78,9 @@ export class MysqlJobQueue implements JobQueue {
 
   async enqueue(job: NewJob): Promise<boolean> {
     const [res] = await this.db.execute<ResultSetHeader>(
-      `INSERT IGNORE INTO sync_jobs (type, dedupe_key, entity_key, payload)
-       VALUES (?, ?, ?, ?)`,
+      // run_after explícito en UTC: no depender de la zona horaria de la sesión (ver pool.ts).
+      `INSERT IGNORE INTO sync_jobs (type, dedupe_key, entity_key, payload, run_after)
+       VALUES (?, ?, ?, ?, UTC_TIMESTAMP())`,
       [job.type, job.dedupeKey, job.entityKey, JSON.stringify(job.payload)],
     );
     return res.affectedRows === 1;
