@@ -3,7 +3,7 @@ import type { Order } from './model.js';
 import type { Notifier } from './notifier.js';
 import { backoffSeconds, type Job, type JobQueue } from './queue.js';
 import type { SyncLog } from './store.js';
-import type { TargetAdapter } from './target.js';
+import type { TargetAdapter, UpsertResult } from './target.js';
 import { assertOrderSyncable } from './validate.js';
 
 export const JOB_WOO_ORDER = 'woo.order';
@@ -136,6 +136,12 @@ export class JobProcessor {
       return;
     }
 
+    if (order.state === null) {
+      throw new PermanentError(
+        `Estado "${order.status}" sin equivalente en el modelo común: quítalo de SYNC_ORDER_STATUSES`,
+      );
+    }
+
     assertOrderSyncable(order);
     const result = await this.d.target.upsertOrder(order);
 
@@ -171,9 +177,14 @@ export class JobProcessor {
       jobId: job.id,
       entityKey: job.entityKey,
       level: 'info',
-      message: result.alreadyExisted
-        ? `Ya existía en ${this.d.target.name} (id ${result.targetId})`
-        : `Creado en ${this.d.target.name} (id ${result.targetId})`,
+      message: syncMessage(this.d.target.name, result),
     });
   }
+}
+
+function syncMessage(target: string, r: UpsertResult): string {
+  const state = r.stateChanged ? `, estado → ${r.stateChanged}` : '';
+  if (!r.alreadyExisted) return `Creado en ${target} (id ${r.targetId}${state})`;
+  if (r.stateChanged) return `Actualizado en ${target} (id ${r.targetId}${state})`;
+  return `Ya existía en ${target} (id ${r.targetId}), sin cambios`;
 }

@@ -22,14 +22,17 @@ La tienda se queda en WooCommerce (ver [DECISIONES.md](DECISIONES.md#d2)), así 
 
 ### Pedido nuevo (camino normal)
 
+Se sincronizan los pedidos pagados **y los cancelados** ([D11](DECISIONES.md#d11)). El cancelado sigue el mismo camino, pero en el paso 6 se cancela en lugar de confirmarse.
+
 ```
-1. Cliente paga en la web
+1. Cliente paga en la web (o el pedido se cancela, p. ej. ViaBill rechaza la financiación)
 2. WooCommerce ──POST /webhooks/woo (firma HMAC)──▶ app
 3. app: verifica firma → filtra topic y estado → INSERT IGNORE en sync_jobs → responde 200
 4. app (setImmediate, sin bloquear la respuesta): processor.run(5)
 5. processor: claim → mapper Woo→modelo común → validación → adaptador Odoo
 6. adaptador: idempotencia → productos por SKU → cliente → dirección → sale.order
-              → (confirmar) → comprobar total
+              → llevar al estado común (confirmar + restaurar date_order, o cancelar)
+              → comprobar total
 7. processor: guarda _odoo_id en el pedido de WooCommerce → sync_log → job "done"
 ```
 
@@ -112,10 +115,25 @@ El adaptador siempre llama `call(modelo, método, params, ids?)` y no sabe cuál
 ## Garantías anti-duplicados (tres capas)
 
 1. **Cola:** `sync_jobs.dedupe_key` única = `woo:order:<id>:<estado>`. El mismo webhook repetido no se encola dos veces.
-2. **`id_map`:** índice único `(entity, source, source_id, target)`. Si el pedido ya tiene ID en Odoo, `upsertOrder` devuelve `alreadyExisted` sin crear nada. Por eso un pedido que pasa de `processing` a `completed` genera un job nuevo, pero no un pedido nuevo.
+2. **`id_map`:** índice único `(entity, source, source_id, target)`. Si el pedido ya tiene ID en Odoo, `upsertOrder` no crea nada: solo lo lleva al estado pedido (ver abajo). Por eso un pedido que pasa de `processing` a `completed` o a `cancelled` genera un job nuevo, pero no un pedido nuevo.
 3. **Odoo:** antes de crear, se busca `sale.order` por `client_order_ref = WEB-<número>`. Cubre el caso de que la app se caiga entre crear en Odoo y guardar el mapeo.
 
 El mapeo se guarda **inmediatamente** después de crear el pedido, antes de confirmarlo o leer el total.
+
+### Estados ([D11](DECISIONES.md#d11))
+
+El mapper traduce el estado de WooCommerce a un estado común; el adaptador solo conoce el común.
+
+| WooCommerce | Común | Odoo: no existe | Odoo: ya existe |
+|---|---|---|---|
+| `processing`, `completed` | `confirmed` | crear → `action_confirm` → `write date_order` | `draft`/`sent` → confirmar · `sale` → nada · `cancel` → **no se reabre**, aviso en `sync_log` |
+| `cancelled` | `cancelled` | crear → `action_cancel` (sin confirmar: no reserva stock) | `draft`/`sent`/`sale` → `action_cancel` con `disable_cancel_warning` y relectura del estado · `cancel` → nada |
+| otros | — | no se sincronizan (la config no los admite) | — |
+
+- Como la reconciliación también se aplica a los pedidos que ya existían, una confirmación interrumpida (caída entre `create` y `action_confirm`) se completa en el reintento.
+- `action_confirm` pone `date_order` = ahora; se restaura la fecha de compra para que contabilidad vea el pedido en su periodo.
+- Sin `disable_cancel_warning`, `action_cancel` sobre un pedido confirmado devuelve un asistente y **no cancela**. Por eso se relee el estado: si no quedó en `cancel` → `PermanentError`.
+- Un pedido cancelado en Odoo nunca se reabre solo: protege de jobs viejos que se reintentan después de la cancelación.
 
 ---
 
@@ -143,6 +161,7 @@ MariaDB en Hostinger (MySQL 8 también sirve). Todas las fechas en UTC (`timezon
 
 | WooCommerce | Odoo |
 |---|---|
+| `status` | Estado común `confirmed` / `cancelled` → estado del `sale.order` (ver [Estados](#estados-d11)) |
 | `number` | `sale.order.client_order_ref` = `WEB-<número>` (prefijo `ODOO_ORDER_REF_PREFIX`) · `origin` = `WooCommerce #<número>` |
 | `date_created_gmt` | `date_order` (UTC, `YYYY-MM-DD HH:MM:SS`) |
 | `billing.email` (en minúsculas) | `res.partner` buscado por email (`=ilike`, sin padre); se crea si no existe |

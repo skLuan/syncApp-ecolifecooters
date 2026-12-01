@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { z } from 'zod';
+import { WOO_STATUS_TO_STATE } from './sources/woo/mapper.js';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -41,7 +42,21 @@ const EnvSchema = z.object({
   WOO_CONSUMER_KEY: z.string(),
   WOO_CONSUMER_SECRET: z.string(),
   WOO_WEBHOOK_SECRET: z.string().min(8),
-  SYNC_ORDER_STATUSES: csv,
+  SYNC_ORDER_STATUSES: csv.superRefine((statuses, ctx) => {
+    if (statuses.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'vacío: no se sincronizaría ningún pedido (ej. processing,completed,cancelled)',
+      });
+    }
+    const unknown = statuses.filter((s) => !Object.hasOwn(WOO_STATUS_TO_STATE, s));
+    if (unknown.length) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `estados sin equivalente en el modelo común: ${unknown.join(', ')}. Válidos: ${Object.keys(WOO_STATUS_TO_STATE).join(', ')}`,
+      });
+    }
+  }),
   WOO_VAT_META_KEYS: csv,
 
   TARGET: z.enum(['odoo']).default('odoo'),

@@ -55,11 +55,21 @@ export interface Payment {
   transactionId?: string;
 }
 
+/**
+ * Estado común del pedido. Cada fuente traduce sus estados a estos (ver el mapper).
+ *  - confirmed: pagado; en el destino debe quedar como pedido confirmado.
+ *  - cancelled: cancelado; en el destino debe quedar cancelado (ej. financiación ViaBill rechazada).
+ */
+export type OrderState = 'confirmed' | 'cancelled';
+
 export interface Order {
   source: 'woocommerce';
   externalId: string;
   number: string;
+  /** Estado tal como viene de la fuente (solo para filtrar y para los logs). */
   status: string;
+  /** Estado común; null si el estado de la fuente no tiene equivalente. */
+  state: OrderState | null;
   currency: string;
   createdAt: string;
   customer: Customer;

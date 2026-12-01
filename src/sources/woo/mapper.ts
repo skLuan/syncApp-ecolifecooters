@@ -1,8 +1,22 @@
 import { PermanentError } from '../../core/errors.js';
-import type { Address, ChargeLine, Order } from '../../core/model.js';
+import type { Address, ChargeLine, Order, OrderState } from '../../core/model.js';
 import { type WooAddress, type WooOrder, WooOrderSchema } from './types.js';
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Estados de WooCommerce que tienen equivalente en el modelo común.
+ * Cualquier otro (pending, on-hold, failed, refunded…) no se puede sincronizar.
+ */
+export const WOO_STATUS_TO_STATE: Readonly<Record<string, OrderState>> = {
+  processing: 'confirmed',
+  completed: 'confirmed',
+  cancelled: 'cancelled',
+};
+
+export function wooStatusToState(status: string): OrderState | null {
+  return Object.hasOwn(WOO_STATUS_TO_STATE, status) ? (WOO_STATUS_TO_STATE[status] ?? null) : null;
+}
 
 function toAddress(a: WooAddress): Address {
   return {
@@ -69,6 +83,7 @@ export function wooOrderToOrder(raw: unknown, opts: { vatMetaKeys: string[] }): 
     externalId: String(o.id),
     number: o.number,
     status: o.status,
+    state: wooStatusToState(o.status),
     currency: o.currency,
     createdAt: o.date_created_gmt ? `${o.date_created_gmt}Z` : new Date().toISOString(),
     customer: {

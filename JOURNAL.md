@@ -101,3 +101,36 @@ Las decisiones de diseño con más contexto están en [docs/DECISIONES.md](docs/
 - ¿El pedido entra como presupuesto o confirmado (`ODOO_CONFIRM_ORDERS`)?
 - ¿Qué estado de WooCommerce dispara el envío? Propuesta: *Procesando*.
 - ¿Existen en Odoo los productos de servicio (envío, matrícula DGT, taller)?
+
+## 2026-12-01 — Nuevo alcance (Contabilidad, cancelados) y plan de pruebas
+
+**Hecho:**
+- El cliente prioriza Odoo con Contabilidad. Los pedidos entran **confirmados** y se envían **también los cancelados**, que con ViaBill son muchos ([D11](docs/DECISIONES.md#d11)).
+- [docs/PLAN-PRUEBAS.md](docs/PLAN-PRUEBAS.md): hallazgos, tabla de estados WooCommerce → Odoo, casos de prueba por capa, metas de cobertura y plan por fases que no depende del subdominio.
+- Responde dos preguntas abiertas del 12 de noviembre: confirmar = sí; estados = `processing,completed,cancelled`.
+
+**Aprendido (revisando el código):**
+- Si algo falla entre `create` y `action_confirm`, el reintento devuelve `alreadyExisted` y el pedido se queda como presupuesto para siempre (H1).
+- `action_cancel` sobre un pedido confirmado devuelve un asistente en lugar de cancelar si no se pasa `disable_cancel_warning` (H4), y `action_confirm` sobrescribe `date_order` (H3). Las dos cosas están pendientes de confirmar contra el Odoo real (test de contrato).
+- Vitest también ejecuta las copias de `.claude/worktrees/`: los 58 tests son 29 duplicados.
+
+**Siguiente:** fases 0–2 del plan (higiene de la suite, tests en rojo para D11, implementación). Pedir claves REST de solo lectura de WooCommerce y una base duplicada de Odoo. Llevar las preguntas de §9 al cliente (pedidos *Fallido*, reembolsos, pedidos acumulados desde el 24 de noviembre).
+
+## 2026-12-01 — Fases 0–2 del plan de pruebas: D11 implementado
+
+**Hecho:**
+- **Fase 0:** `vitest.config.ts` (excluye `.claude/`, `test/integration/` y `test/contract/`), `@vitest/coverage-v8` y los scripts `test:coverage`, `test:int` y `test:odoo`. Biome ahora respeta el `.gitignore` (`vcs.useIgnoreFile`); antes `npm run lint` fallaba por el `biome.json` de la copia en `.claude/worktrees/`.
+- **Fase 1:** `test/fakes/odoo.ts`, un Odoo falso **con estado** que imita a Odoo: `action_confirm` pisa `date_order` y `action_cancel` devuelve el asistente si no se pasa `disable_cancel_warning`. Tests nuevos del adaptador (A1–A13), del procesador (P1–P6), del mapper (M1, M3–M6), del webhook (W1–W4) y `test/config.test.ts` (C1–C3). Hubo 16 en rojo antes de implementar.
+- **Fase 2:**
+  - `OrderState` (`confirmed` | `cancelled` | `null`) en el modelo. El mapper lo calcula con `WOO_STATUS_TO_STATE`.
+  - `upsertOrder` crea el pedido si falta y siempre lo reconcilia con el estado pedido; nunca reabre un pedido cancelado.
+  - El procesador manda a `dead` los estados sin equivalente y registra "Actualizado en odoo… estado → X".
+  - `config.ts` rechaza un `SYNC_ORDER_STATUSES` vacío o con estados no admitidos.
+  - `.env.example` y la documentación actualizados.
+- **Resultado:** 69 tests unitarios en verde (eran 29); cobertura del 61 % al 73 %. `processor.ts`, `config.ts`, `mapper.ts` y `webhooks.ts` al 100 % de líneas.
+
+**Respuestas del cliente:** los pedidos *Fallido* no entran en Odoo, pero quieren saber por qué fallan (informe, más adelante). Se importa noviembre entero como base. Los reembolsos y el filtro por pasarela siguen sin respuesta.
+
+**Aprendido:** con cantidad > 1, `price_unit = total / cantidad` puede tener más de 2 decimales. Si Odoo lo redondea a 2 (precisión "Product Price"), el total no cuadra (ej. 100 € / 7). Hoy solo genera un aviso; el test de contrato K4 dirá si hace falta subir la precisión en Odoo.
+
+**Siguiente:** fase 3 (fixtures reales anonimizados con las claves REST del `.env`), fase 4 (integración con MariaDB) y fase 5 (contrato contra una base **duplicada** de Odoo). El `.env` local sigue con `ODOO_CONFIRM_ORDERS=false` y sin `cancelled`: cámbialo solo si `ODOO_URL` apunta a una base de pruebas.

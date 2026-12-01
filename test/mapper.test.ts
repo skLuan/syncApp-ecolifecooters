@@ -56,4 +56,56 @@ describe('WooCommerce → modelo común', () => {
     };
     expect(() => assertOrderSyncable(wooOrderToOrder(noSku, opts))).toThrow(/sin SKU/);
   });
+
+  it('M1: traduce los estados de WooCommerce al estado común', () => {
+    const state = (status: string) => wooOrderToOrder({ ...fixture, status }, opts).state;
+    expect(state('processing')).toBe('confirmed');
+    expect(state('completed')).toBe('confirmed');
+    expect(state('cancelled')).toBe('cancelled');
+  });
+
+  it('M3: un estado sin equivalente queda en null, nunca en un estado por defecto', () => {
+    for (const status of ['pending', 'on-hold', 'failed', 'refunded', 'checkout-draft']) {
+      expect(wooOrderToOrder({ ...fixture, status }, opts).state).toBeNull();
+    }
+  });
+
+  it('M4: un cliente invitado no tiene id externo', () => {
+    expect(order.customer.externalId).toBeUndefined();
+    expect(wooOrderToOrder({ ...fixture, customer_id: 88 }, opts).customer.externalId).toBe('88');
+  });
+
+  it('M5: empresa con NIF en la meta, normalizado en mayúsculas y sin espacios', () => {
+    const company = {
+      ...fixture,
+      billing: { ...fixture.billing, company: 'Patinetes SL' },
+      meta_data: [{ id: 1, key: '_billing_nif', value: ' b12345678 ' }],
+    };
+    const c = wooOrderToOrder(company, opts).customer;
+    expect(c.vat).toBe('B12345678');
+    expect(c.billing.company).toBe('Patinetes SL');
+  });
+
+  it('M6: omite el envío a 0 € y mapea los cargos (fee_lines)', () => {
+    const o = wooOrderToOrder(
+      {
+        ...fixture,
+        shipping_lines: [{ method_title: 'Recogida en tienda', total: '0.00', total_tax: '0.00' }],
+        fee_lines: [{ name: 'Recargo', total: '10.00', total_tax: '2.10' }],
+      },
+      opts,
+    );
+    expect(o.shipping).toEqual([]);
+    expect(o.fees).toEqual([{ name: 'Recargo', totalExclTax: 10, totalTax: 2.1 }]);
+  });
+
+  it('falla de forma permanente con un pedido sin la forma esperada', () => {
+    expect(() => wooOrderToOrder({ id: 'x' }, opts)).toThrow(/formato inesperado/);
+  });
+
+  it('rechaza pedidos sin líneas o con cantidad 0', () => {
+    expect(() => assertOrderSyncable({ ...order, lines: [] })).toThrow(/sin líneas/);
+    const zero = order.lines.map((l) => ({ ...l, quantity: 0 }));
+    expect(() => assertOrderSyncable({ ...order, lines: zero })).toThrow(/cantidad inválida/);
+  });
 });

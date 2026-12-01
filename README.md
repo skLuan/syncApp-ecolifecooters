@@ -28,7 +28,10 @@ npm run dev                   # http://localhost:3000/health → {"ok":true,"db"
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Servidor con recarga automática |
-| `npm test` | Tests (no necesitan red ni base de datos) |
+| `npm test` | Tests unitarios (no necesitan red ni base de datos) |
+| `npm run test:coverage` | Tests unitarios con cobertura (`coverage/index.html`) |
+| `npm run test:int` | Tests de integración contra la MariaDB de `docker compose` (`test/integration/`) |
+| `npm run test:odoo` | Tests de contrato contra una base **de pruebas** de Odoo (`test/contract/`) |
 | `npm run lint` / `lint:fix` | Biome (formato + lint) |
 | `npm run typecheck` | TypeScript sin compilar |
 | `npm run build` | Compila a `dist/` |

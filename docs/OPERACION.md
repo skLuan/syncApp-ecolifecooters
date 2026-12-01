@@ -38,6 +38,8 @@ curl -s -H "$ADMIN" $SYNC/status     # counts + problems
    | Error | Arreglo |
    |---|---|
    | `SKU no encontrado en Odoo: X` | Crear el producto o corregir su Referencia interna en Odoo |
+   | `Odoo no canceló el pedido N` / `UserError` al cancelar | El pedido está bloqueado o tiene factura publicada en Odoo. Contabilidad decide: desbloquear y cancelar a mano, o factura rectificativa. No hace falta reintentar |
+   | `Estado "X" sin equivalente en el modelo común` | `SYNC_ORDER_STATUSES` tiene un estado no admitido. La app ya no arranca así; si aparece, es un job antiguo: déjalo en `dead` |
    | `productos sin SKU en WooCommerce` | Poner el SKU en el producto o variante de WooCommerce. **Ojo:** el job lleva el pedido tal como llegó; hay que reenviar el webhook (paso 4) |
    | `sin email de facturación` | Corregir el pedido en WooCommerce y reenviar |
    | `Odoo rechazó las credenciales` | API key revocada o caducada → [Rotar credenciales](#rotar-credenciales) |
@@ -57,6 +59,10 @@ WHERE entity_key = 'order:<id>' ORDER BY id;
 ## Total distinto entre Odoo y WooCommerce
 
 Aparece como `warn` en `sync_log` (`Total distinto: Odoo X vs WooCommerce Y`). El pedido **sí se creó**. Revisa los impuestos del producto en Odoo (deben ser "no incluidos") y corrige el pedido en Odoo a mano. Si se repite, ver la nota de impuestos en [DESPLIEGUE.md](DESPLIEGUE.md#1-preparar-odoo-subtareas-1-y-2).
+
+## Pedido cancelado en Odoo que WooCommerce da por pagado
+
+Aparece como `warn` en `sync_log` (`El pedido está cancelado en Odoo y WooCommerce dice "processing"…`). La app **no reabre** pedidos cancelados. Casi siempre es un reintento viejo que llegó después de la cancelación, y no hay que hacer nada. Si el pedido de verdad se pagó (por ejemplo, el cliente volvió a pagar el mismo pedido), crea uno nuevo o desbloquea el existente a mano en Odoo.
 
 ## Webhook no llega
 

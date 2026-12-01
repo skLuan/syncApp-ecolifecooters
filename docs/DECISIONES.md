@@ -13,7 +13,8 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 | D7 | Cola en MySQL compatible con MariaDB, sin `SKIP LOCKED` | 2026-11-10 | Vigente |
 | D8 | Precios sin IVA; Odoo aplica los impuestos | 2026-11-10 | Vigente |
 | D9 | El cobro se queda en WooCommerce | 2026-10-22 | Vigente |
-| D10 | Alcance v1 mínimo: pedidos + stock opcional | 2026-11-10 | Vigente |
+| D10 | Alcance v1 mínimo: pedidos + stock opcional | 2026-11-10 | Vigente; cancelaciones modificadas por D11 |
+| D11 | Pedidos confirmados y también cancelados; prioridad Contabilidad | 2026-12-01 | Vigente |
 
 ---
 
@@ -123,6 +124,22 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 | Sincronizar el catálogo completo (crear productos, fotos) | Mucho esfuerzo y poco impacto antes de Black Friday |
 | Precios de Odoo a WooCommerce | Riesgo alto durante las ofertas de Black Friday |
 | Facturas y pagos automáticos en Odoo | Corresponde al frente de contabilidad (conciliación bancaria) |
-| Cancelaciones y reembolsos | Manuales en v1 |
+| ~~Cancelaciones~~ y reembolsos | Manuales en v1. **Cancelaciones: reemplazado por [D11](#d11)**; los reembolsos siguen siendo manuales |
 | Pedidos históricos | Solo entran pedidos a partir de la activación |
 | Multi-cliente, Zoho | D5 |
+
+<a id="d11"></a>
+## D11. Pedidos confirmados y también cancelados; prioridad Contabilidad
+
+**Contexto.** El cliente quiere priorizar Odoo con el módulo de **Contabilidad**. Con **ViaBill** (financiación a plazos) muchos pedidos pasan de *Pendiente de pago* a *Cancelado* sin llegar a *Procesando*; por ejemplo, el pedido #57330 o un mismo cliente con tres intentos cancelados antes del que se pagó. El cliente quiere verlos todos en Odoo. Además, los pedidos deben entrar como **pedido de venta**, no como presupuesto.
+
+**Decisión.**
+- `ODOO_CONFIRM_ORDERS=true` y `SYNC_ORDER_STATUSES=processing,completed,cancelled`.
+- El mapper traduce el estado de WooCommerce a un estado común (`confirmed` | `cancelled`). El núcleo y el adaptador no conocen los estados de WooCommerce.
+- `upsertOrder` pasa de "crear o salir" a "crear si falta **y llevar al estado pedido**":
+  - Un pedido nuevo cancelado se crea y se cancela **sin confirmarlo** (no reserva stock).
+  - Un pedido existente en `draft` o `sale` que llega cancelado se cancela con `context.disable_cancel_warning`, y se relee el estado para comprobarlo.
+  - `cancel → sale` **nunca** es automático: un job viejo no puede reabrir un pedido cancelado; se deja un aviso.
+  - Tras `action_confirm`, se restaura `date_order` con la fecha de compra de WooCommerce.
+
+**Consecuencias.** Corrige que un fallo entre crear y confirmar dejara el pedido como presupuesto para siempre. Odoo tendrá muchos pedidos cancelados (sin efecto contable ni de stock). Siguen abiertos: los pedidos *Fallido*, los reembolsos y la carga de los pedidos acumulados ([PLAN-PRUEBAS.md §9](PLAN-PRUEBAS.md#9-preguntas-abiertas)). Plan de pruebas en [PLAN-PRUEBAS.md](PLAN-PRUEBAS.md).

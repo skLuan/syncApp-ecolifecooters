@@ -16,7 +16,7 @@ function makeApp() {
       jobsToken: JOBS_TOKEN,
       adminToken: 'admin-token-1234567890',
       wooWebhookSecret: SECRET,
-      syncStatuses: ['processing', 'completed'],
+      syncStatuses: ['processing', 'completed', 'cancelled'],
       version: 'test',
       targetName: 'odoo',
     },
@@ -92,6 +92,43 @@ describe('POST /webhooks/woo', () => {
   });
 });
 
+describe('POST /webhooks/woo: cancelados y errores', () => {
+  it('W1: encola un pedido cancelado', async () => {
+    const { app, queue } = makeApp();
+    const res = await post(app, { ...fixture, status: 'cancelled' });
+    expect(res.json()).toMatchObject({ queued: true });
+    expect(queue.jobs[0]?.dedupeKey).toBe('woo:order:4521:cancelled');
+  });
+
+  it('W2: el mismo pedido en processing y luego cancelled genera dos jobs', async () => {
+    const { app, queue } = makeApp();
+    await post(app, fixture);
+    await post(app, { ...fixture, status: 'cancelled' });
+    expect(queue.jobs.map((j) => j.dedupeKey)).toEqual([
+      'woo:order:4521:processing',
+      'woo:order:4521:cancelled',
+    ]);
+  });
+
+  it('W3: JSON inválido o sin id/status → 400', async () => {
+    const { app, queue } = makeApp();
+    const bad = '{no es json';
+    const res = await app.inject({
+      method: 'POST',
+      url: '/webhooks/woo',
+      headers: {
+        'content-type': 'application/json',
+        'x-wc-webhook-topic': 'order.updated',
+        'x-wc-webhook-signature': signWooPayload(bad, SECRET),
+      },
+      payload: bad,
+    });
+    expect(res.statusCode).toBe(400);
+    expect((await post(app, { status: 'processing' })).statusCode).toBe(400);
+    expect(queue.jobs).toHaveLength(0);
+  });
+});
+
 describe('rutas protegidas', () => {
   it('/jobs/run exige token', async () => {
     const { app, processor } = makeApp();
@@ -110,5 +147,36 @@ describe('rutas protegidas', () => {
     const res = await app.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ ok: true, db: true });
+  });
+
+  it('W4: /status y /jobs/:id/retry exigen ADMIN_TOKEN', async () => {
+    const { app, queue } = makeApp();
+    const admin = { authorization: 'Bearer admin-token-1234567890' };
+    expect((await app.inject({ method: 'GET', url: '/status' })).statusCode).toBe(401);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/status',
+          headers: { authorization: `Bearer ${JOBS_TOKEN}` },
+        })
+      ).statusCode,
+    ).toBe(401);
+
+    await queue.enqueue({ type: 't', dedupeKey: 'k', entityKey: 'order:1', payload: {} });
+    await queue.fail(1, 'boom', { dead: true });
+    const status = await app.inject({ method: 'GET', url: '/status', headers: admin });
+    expect(status.json()).toMatchObject({
+      counts: { dead: 1 },
+      problems: [{ id: 1, entity: 'order:1', status: 'dead', error: 'boom' }],
+    });
+
+    const retry = (id: string) =>
+      app.inject({ method: 'POST', url: `/jobs/${id}/retry`, headers: admin });
+    expect((await app.inject({ method: 'POST', url: '/jobs/1/retry' })).statusCode).toBe(401);
+    expect((await retry('abc')).statusCode).toBe(400);
+    expect((await retry('99')).statusCode).toBe(404);
+    expect((await retry('1')).statusCode).toBe(200);
+    expect(queue.byId(1).status).toBe('pending');
   });
 });

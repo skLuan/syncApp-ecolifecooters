@@ -1,5 +1,5 @@
 import { PermanentError } from '../../core/errors.js';
-import type { Address, Customer, Order, StockLevel } from '../../core/model.js';
+import type { Address, Customer, Order, OrderState, StockLevel } from '../../core/model.js';
 import type { IdMap } from '../../core/store.js';
 import type { TargetAdapter, UpsertResult } from '../../core/target.js';
 import type { OdooTransport } from './transport.js';
@@ -16,6 +16,9 @@ const TARGET = 'odoo';
 const SOURCE = 'woocommerce';
 
 type Domain = unknown[];
+
+/** Estados de sale.order que todavía son presupuesto. */
+const DRAFT_STATES = new Set(['draft', 'sent']);
 type Line = [0, 0, Record<string, unknown>];
 
 /** "2026-11-10T12:30:00Z" → "2026-11-10 12:30:00" (formato de Odoo, UTC) */
@@ -60,34 +63,61 @@ export class OdooAdapter implements TargetAdapter {
     const warnings: string[] = [];
     const ref = `${this.opts.orderRefPrefix}${order.number}`;
 
-    // 1) ¿Ya lo sincronizamos? (id_map)
-    const mapped = await this.idMap.get('order', SOURCE, order.externalId, TARGET);
-    if (mapped) return { targetId: mapped.targetId, alreadyExisted: true, warnings };
+    // 1) ¿Ya lo sincronizamos? (id_map) · 2) ¿Existe en Odoo aunque no esté en id_map?
+    //    (caída entre crear y guardar el mapeo)
+    let saleId = await this.findExistingOrder(order, ref);
+    const created = saleId === null;
 
-    // 2) ¿Existe en Odoo aunque no esté en id_map? (caída entre crear y guardar el mapeo)
+    if (saleId === null) {
+      // 3) Productos por SKU, cliente y dirección: todo validado antes del primer create del pedido.
+      // 4) Crear el pedido y guardar el mapeo ANTES de cualquier otro paso.
+      saleId = await this.createOrder(order, ref);
+      await this.idMap.set('order', SOURCE, order.externalId, TARGET, { targetId: String(saleId) });
+    }
+
+    // 5) Llevarlo al estado pedido. También para pedidos que ya existían: así se completa una
+    //    confirmación interrumpida y se aplican las cancelaciones posteriores.
+    const stateChanged = await this.reconcileState(saleId, order, warnings);
+
+    // 6) Control de totales cuando lo creamos o cambiamos su estado
+    if (created || stateChanged) await this.checkTotal(saleId, order, warnings);
+
+    return {
+      targetId: String(saleId),
+      alreadyExisted: !created,
+      warnings,
+      ...(stateChanged ? { stateChanged } : {}),
+    };
+  }
+
+  private async findExistingOrder(order: Order, ref: string): Promise<number | null> {
+    const mapped = await this.idMap.get('order', SOURCE, order.externalId, TARGET);
+    if (mapped) return Number(mapped.targetId);
+
     const existing = await this.searchRead<{ id: number }>(
       'sale.order',
       [['client_order_ref', '=', ref]],
       ['id'],
       1,
     );
-    if (existing[0]) {
-      await this.idMap.set('order', SOURCE, order.externalId, TARGET, {
-        targetId: String(existing[0].id),
-      });
-      return { targetId: String(existing[0].id), alreadyExisted: true, warnings };
-    }
+    if (!existing[0]) return null;
+    await this.idMap.set('order', SOURCE, order.externalId, TARGET, {
+      targetId: String(existing[0].id),
+    });
+    return existing[0].id;
+  }
 
-    // 3) Productos por SKU (referencia interna). Si falta uno, no se crea nada.
+  private async createOrder(order: Order, ref: string): Promise<number> {
+    // Productos por SKU (referencia interna). Si falta uno, no se crea nada.
     const products = await this.resolveProducts(order);
 
-    // 4) Cliente y dirección de envío
+    // Cliente y dirección de envío
     const partnerId = await this.upsertPartner(order.customer);
     const shippingId = order.customer.shipping
       ? await this.createDeliveryAddress(partnerId, order.customer.shipping, order.customer)
       : partnerId;
 
-    // 5) Líneas. Precios SIN IVA: Odoo aplica los impuestos configurados en cada producto.
+    // Líneas. Precios SIN IVA: Odoo aplica los impuestos configurados en cada producto.
     const lines: Line[] = order.lines.map((l) => [
       0,
       0,
@@ -133,7 +163,6 @@ export class OdooAdapter implements TargetAdapter {
       .filter(Boolean)
       .join('\n');
 
-    // 6) Crear pedido y guardar el mapeo ANTES de cualquier otro paso
     const created = await this.odoo.call<number | number[]>('sale.order', 'create', {
       vals_list: [
         {
@@ -148,15 +177,76 @@ export class OdooAdapter implements TargetAdapter {
         },
       ],
     });
-    const saleId = firstId(created);
-    await this.idMap.set('order', SOURCE, order.externalId, TARGET, { targetId: String(saleId) });
+    return firstId(created);
+  }
 
-    // 7) Confirmar (opcional)
-    if (this.opts.confirmOrders) {
+  /**
+   * Transiciones permitidas (ver D11):
+   *  - confirmed: draft/sent → sale. Un pedido cancelado en Odoo NO se reabre (job viejo o
+   *    decisión manual en Odoo): solo se avisa.
+   *  - cancelled: draft/sent/sale → cancel. Si Odoo no lo cancela (bloqueado, facturado),
+   *    es un error permanente: una persona tiene que decidir.
+   */
+  private async reconcileState(
+    saleId: number,
+    order: Order,
+    warnings: string[],
+  ): Promise<OrderState | undefined> {
+    const current = await this.readOrderState(saleId);
+
+    if (order.state === 'confirmed') {
+      if (current === 'cancel') {
+        warnings.push(
+          `El pedido está cancelado en Odoo y WooCommerce dice "${order.status}". No se reabre automáticamente: revísalo a mano.`,
+        );
+        return undefined;
+      }
+      if (!this.opts.confirmOrders || !DRAFT_STATES.has(current)) return undefined;
       await this.odoo.call('sale.order', 'action_confirm', {}, [saleId]);
+      // action_confirm pone date_order = ahora; para contabilidad cuenta la fecha de compra.
+      await this.odoo.call(
+        'sale.order',
+        'write',
+        { vals: { date_order: toOdooDatetime(order.createdAt) } },
+        [saleId],
+      );
+      return 'confirmed';
     }
 
-    // 8) Control de totales: el total de Odoo debe coincidir con lo cobrado
+    if (order.state === 'cancelled') {
+      if (current === 'cancel') return undefined;
+      // Sin este contexto, Odoo devuelve el asistente de cancelación y NO cancela.
+      await this.odoo.call(
+        'sale.order',
+        'action_cancel',
+        { context: { disable_cancel_warning: true } },
+        [saleId],
+      );
+      const after = await this.readOrderState(saleId);
+      if (after !== 'cancel') {
+        throw new PermanentError(
+          `Odoo no canceló el pedido ${saleId} (estado "${after}"). Cancélalo a mano en Odoo.`,
+        );
+      }
+      return 'cancelled';
+    }
+
+    return undefined;
+  }
+
+  private async readOrderState(saleId: number): Promise<string> {
+    const [row] = await this.odoo.call<{ state: string }[]>(
+      'sale.order',
+      'read',
+      { fields: ['state'] },
+      [saleId],
+    );
+    if (!row) throw new PermanentError(`El pedido ${saleId} ya no existe en Odoo`);
+    return row.state;
+  }
+
+  /** El total de Odoo debe coincidir con lo cobrado en la tienda. */
+  private async checkTotal(saleId: number, order: Order, warnings: string[]): Promise<void> {
     const [saved] = await this.odoo.call<{ amount_total: number }[]>(
       'sale.order',
       'read',
@@ -169,8 +259,6 @@ export class OdooAdapter implements TargetAdapter {
         `Total distinto: Odoo ${saved?.amount_total} vs WooCommerce ${order.total} (dif. ${diff.toFixed(2)}). Revisar impuestos/redondeo.`,
       );
     }
-
-    return { targetId: String(saleId), alreadyExisted: false, warnings };
   }
 
   // ---------------------------------------------------------------- stock

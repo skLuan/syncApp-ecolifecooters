@@ -1,7 +1,12 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
   "files": {
-    "includes": ["src/**", "test/**", "*.json"]
+    "includes": ["src/**", "test/**", "scripts/**", "*.json", "vitest.config.ts"]
   },
   "formatter": {
     "enabled": true,

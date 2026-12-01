@@ -89,12 +89,12 @@ Validadas al arrancar (`src/config.ts`). Si falta una obligatoria, la app no arr
 | `WOO_URL` | — | `https://ecolifescooters.com` |
 | `WOO_CONSUMER_KEY`, `WOO_CONSUMER_SECRET` | — | Lectura/Escritura |
 | `WOO_WEBHOOK_SECRET` | — | ≥ 8 caracteres; igual al de los webhooks |
-| `SYNC_ORDER_STATUSES` | vacío (`.env.example`: `processing,completed`) | **Obligatorio rellenarlo**: si está vacío, no se sincroniza nada |
+| `SYNC_ORDER_STATUSES` | — (`.env.example`: `processing,completed,cancelled`) | **Obligatorio.** Solo admite `processing`, `completed` y `cancelled` ([D11](DECISIONES.md#d11)); vacío u otro estado → la app no arranca |
 | `WOO_VAT_META_KEYS` | vacío | Metas donde el checkout guarda el NIF |
 | `TARGET` | `odoo` | Único valor hoy |
 | `ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN`, `ODOO_API_KEY` | — | Usuario técnico |
 | `ODOO_API` | `json2` | `json2` (19+) o `jsonrpc` (≤ 18) |
-| `ODOO_CONFIRM_ORDERS` | `false` | `true` = pedido confirmado; `false` = presupuesto |
+| `ODOO_CONFIRM_ORDERS` | `false` (`.env.example`: `true`) | `true` = pedido confirmado ([D11](DECISIONES.md#d11)); `false` = presupuesto |
 | `ODOO_SHIPPING_PRODUCT_SKU` | `ENVIO` | |
 | `ODOO_FEE_PRODUCT_SKU` | `CARGO` | |
 | `ODOO_ORDER_REF_PREFIX` | `WEB-` | |

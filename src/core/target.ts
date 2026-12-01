@@ -1,4 +1,4 @@
-import type { Order, StockLevel } from './model.js';
+import type { Order, OrderState, StockLevel } from './model.js';
 
 export interface UpsertResult {
   /** ID del registro en el destino */
@@ -7,6 +7,8 @@ export interface UpsertResult {
   alreadyExisted: boolean;
   /** Avisos no bloqueantes (ej. diferencia de céntimos en el total) */
   warnings: string[];
+  /** Estado al que se llevó el registro en esta llamada; ausente si no cambió. */
+  stateChanged?: OrderState;
 }
 
 /**
@@ -20,8 +22,9 @@ export interface TargetAdapter {
   ping(): Promise<void>;
 
   /**
-   * Crea el pedido (y el cliente si hace falta). DEBE ser idempotente:
-   * llamarlo dos veces con el mismo pedido no puede crear dos registros.
+   * Crea el pedido si falta (y el cliente si hace falta) y lo lleva a `order.state`.
+   * DEBE ser idempotente: llamarlo dos veces con el mismo pedido no puede crear dos registros
+   * ni repetir transiciones. Nunca reabre automáticamente un pedido cancelado en el destino.
    */
   upsertOrder(order: Order): Promise<UpsertResult>;
 

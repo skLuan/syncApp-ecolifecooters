@@ -4,8 +4,10 @@ import { JOB_WOO_ORDER, JobProcessor } from '../src/core/processor.js';
 import { backoffSeconds } from '../src/core/queue.js';
 import type { TargetAdapter } from '../src/core/target.js';
 import { wooOrderToOrder } from '../src/sources/woo/mapper.js';
+import { OdooAdapter } from '../src/targets/odoo/adapter.js';
+import { FakeOdoo } from './fakes/odoo.js';
 import fixture from './fixtures/woo-order.json' with { type: 'json' };
-import { MemoryQueue, MemorySyncLog, silentLog } from './helpers.js';
+import { MemoryIdMap, MemoryQueue, MemorySyncLog, silentLog } from './helpers.js';
 
 function setup(target: TargetAdapter, maxAttempts = 3) {
   const queue = new MemoryQueue();
@@ -21,7 +23,7 @@ function setup(target: TargetAdapter, maxAttempts = 3) {
     log: silentLog,
     parseOrder: (p) => wooOrderToOrder(p, { vatMetaKeys: [] }),
     options: {
-      syncStatuses: ['processing', 'completed'],
+      syncStatuses: ['processing', 'completed', 'cancelled'],
       maxAttempts,
       batchSize: 20,
       timeBudgetMs: 5_000,
@@ -114,6 +116,138 @@ describe('JobProcessor', () => {
     await enqueueFixture(queue);
     await processor.run();
     expect(woo.setOrderMeta).not.toHaveBeenCalled();
+  });
+});
+
+describe('JobProcessor con el adaptador Odoo real y un Odoo falso', () => {
+  function withOdoo() {
+    const odoo = new FakeOdoo();
+    const target = new OdooAdapter(odoo, new MemoryIdMap(), {
+      confirmOrders: true,
+      shippingProductSku: 'ENVIO',
+      feeProductSku: 'CARGO',
+      orderRefPrefix: 'WEB-',
+    });
+    return { odoo, ...setup(target) };
+  }
+
+  it('P1: processing y después cancelled → un solo pedido, cancelado al final', async () => {
+    const { odoo, queue, processor } = withOdoo();
+    await enqueueFixture(queue, 'processing');
+    await processor.run();
+    expect(odoo.orders.get(501)?.state).toBe('sale');
+
+    await enqueueFixture(queue, 'cancelled');
+    expect(await processor.run()).toMatchObject({ done: 1 });
+    expect(odoo.orders.size).toBe(1);
+    expect(odoo.orders.get(501)?.state).toBe('cancel');
+  });
+
+  it('P2: un reintento viejo de "processing" no reabre un pedido ya cancelado', async () => {
+    const { odoo, queue, syncLog, processor } = withOdoo();
+    odoo.failNext('product.product.search_read', new RetryableError('Odoo 502'));
+    await enqueueFixture(queue, 'processing'); // job 1: falla
+    await enqueueFixture(queue, 'cancelled'); // job 2: crea y cancela
+
+    expect(await processor.run()).toMatchObject({ retried: 1, done: 1 });
+    expect(odoo.orders.get(501)?.state).toBe('cancel');
+
+    queue.fastForward();
+    expect(await processor.run()).toMatchObject({ done: 1 });
+    expect(odoo.orders.size).toBe(1);
+    expect(odoo.orders.get(501)?.state).toBe('cancel');
+    expect(
+      syncLog.entries.some((e) => e.level === 'warn' && /cancelado en Odoo/.test(e.message)),
+    ).toBe(true);
+  });
+
+  it('P1 bis: registra el cambio de estado de un pedido que ya existía', async () => {
+    const { queue, syncLog, processor } = withOdoo();
+    await enqueueFixture(queue, 'processing');
+    await processor.run();
+    await enqueueFixture(queue, 'cancelled');
+    await processor.run();
+    expect(syncLog.entries.at(-1)?.message).toMatch(/Actualizado en odoo .*cancelled/);
+  });
+});
+
+describe('JobProcessor: casos de borde', () => {
+  const ok: TargetAdapter = {
+    name: 'odoo',
+    ping: async () => {},
+    upsertOrder: async () => ({ targetId: '77', alreadyExisted: false, warnings: ['aviso X'] }),
+  };
+
+  it('P3: estado fuera de SYNC_ORDER_STATUSES → done sin llamar al destino', async () => {
+    const upsertOrder = vi.fn();
+    const { queue, syncLog, processor } = setup({ ...ok, upsertOrder });
+    await enqueueFixture(queue, 'on-hold');
+    expect(await processor.run()).toMatchObject({ done: 1 });
+    expect(upsertOrder).not.toHaveBeenCalled();
+    expect(syncLog.entries[0]).toMatchObject({
+      level: 'info',
+      message: expect.stringMatching(/Ignorado/),
+    });
+  });
+
+  it('P3 bis: estado configurado pero sin equivalente común → dead, nunca un estado por defecto', async () => {
+    const upsertOrder = vi.fn();
+    const queue = new MemoryQueue();
+    const processor = new JobProcessor({
+      queue,
+      target: { ...ok, upsertOrder },
+      syncLog: new MemorySyncLog(),
+      woo: { setOrderMeta: vi.fn(async () => {}) },
+      notifier: { alert: vi.fn(async () => {}) },
+      log: silentLog,
+      parseOrder: (p) => wooOrderToOrder(p, { vatMetaKeys: [] }),
+      options: { syncStatuses: ['failed'], maxAttempts: 3, batchSize: 20, timeBudgetMs: 5_000 },
+    });
+    await enqueueFixture(queue, 'failed');
+    expect(await processor.run()).toMatchObject({ dead: 1 });
+    expect(queue.byId(1).lastError).toMatch(/sin equivalente/);
+    expect(upsertOrder).not.toHaveBeenCalled();
+  });
+
+  it('P4: si falla guardar el id en WooCommerce, el job termina y queda un aviso', async () => {
+    const { queue, woo, syncLog, processor } = setup(ok);
+    woo.setOrderMeta.mockRejectedValueOnce(new Error('WooCommerce 500'));
+    await enqueueFixture(queue);
+    expect(await processor.run()).toMatchObject({ done: 1 });
+    expect(syncLog.entries.some((e) => /No se pudo guardar el ID/.test(e.message))).toBe(true);
+  });
+
+  it('P5: los avisos del destino quedan en sync_log como warn', async () => {
+    const { queue, syncLog, processor } = setup(ok);
+    await enqueueFixture(queue);
+    await processor.run();
+    expect(syncLog.entries).toContainEqual(
+      expect.objectContaining({ level: 'warn', message: 'aviso X' }),
+    );
+  });
+
+  it('P6: tipo de job desconocido → dead', async () => {
+    const { queue, processor } = setup(ok);
+    await queue.enqueue({ type: 'otro', dedupeKey: 'x', entityKey: 'x', payload: {} });
+    expect(await processor.run()).toMatchObject({ dead: 1 });
+  });
+
+  it('P6 bis: si ya hay una ejecución en curso, la segunda no hace nada', async () => {
+    let release: () => void = () => {};
+    const slow: TargetAdapter = {
+      ...ok,
+      upsertOrder: () =>
+        new Promise((r) => {
+          release = () => r({ targetId: '1', alreadyExisted: true, warnings: [] });
+        }),
+    };
+    const { queue, processor } = setup(slow);
+    await enqueueFixture(queue);
+    const first = processor.run();
+    await new Promise((r) => setImmediate(r));
+    expect(await processor.run()).toMatchObject({ skippedBusy: true });
+    release();
+    expect(await first).toMatchObject({ done: 1 });
   });
 });
 
