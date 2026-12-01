@@ -134,3 +134,25 @@ Las decisiones de diseño con más contexto están en [docs/DECISIONES.md](docs/
 **Aprendido:** con cantidad > 1, `price_unit = total / cantidad` puede tener más de 2 decimales. Si Odoo lo redondea a 2 (precisión "Product Price"), el total no cuadra (ej. 100 € / 7). Hoy solo genera un aviso; el test de contrato K4 dirá si hace falta subir la precisión en Odoo.
 
 **Siguiente:** fase 3 (fixtures reales anonimizados con las claves REST del `.env`), fase 4 (integración con MariaDB) y fase 5 (contrato contra una base **duplicada** de Odoo). El `.env` local sigue con `ODOO_CONFIRM_ORDERS=false` y sin `cancelled`: cámbialo solo si `ODOO_URL` apunta a una base de pruebas.
+
+## 2026-12-01 — Fase 3: pedidos reales de noviembre y fixtures anonimizados
+
+**Hecho:**
+- `WooClient.listOrders` (paginado, solo lectura) con tests, y tests de `WooClient` (clasificación de errores, `setOrderMeta`).
+- `scripts/woo-orders-report.ts`: informe de un rango de fechas **sin datos personales**.
+- `scripts/capture-fixture.ts` + `scripts/lib/anonymize.ts`: anonimización por lista blanca y comprobación final que aborta si se cuela un valor personal. Tiene su propio test con un pedido inventado lleno de datos personales falsos.
+- 7 fixtures reales anonimizados en `test/fixtures/woo/` (ViaBill cancelado, rechazado y fallido; Stripe completado y en proceso; PayPal; empresa con instalación) y `test/woo-real-orders.test.ts`.
+- **Resultado:** 83 tests (eran 69); cobertura del 78 %.
+
+**Aprendido (44 pedidos de noviembre):**
+- **H11, bloqueante:** 90 de 92 líneas sin SKU. Hoy todos los pedidos irían a `dead`.
+- **H12, bloqueante:** WooCommerce no calcula IVA (`total_tax = 0` en todos), así que D8 queda en revisión. Con la configuración actual, Odoo sumaría un 21 % de más.
+- 38 de 44 pedidos son de ViaBill cancelados. `viabill_status` (`cancelled`, `rejected`, `pending`) es el dato del "por qué" que quiere el cliente, incluido el pedido *Fallido*.
+- PayPal (`ppcp-gateway`) es una tercera pasarela. Ninguna empresa trae NIF. Todos los clientes son invitados.
+- El plugin PDF numera facturas en WooCommerce. La instalación en taller va dentro del precio de la línea.
+
+**Intentado / descartado:**
+- La primera versión de la comprobación de fugas marcaba como personales todas las metas de Stripe: la regla `/ip/` coincidía con "str**ip**e". Se cambió a `(^|_)ip(_|$)`. La comprobación hizo su trabajo: abortó antes de escribir.
+- `tsx` no ejecuta `await` de nivel superior en archivos fuera del proyecto (formato CJS): los scripts viven en `scripts/` y se ejecutan desde la raíz.
+
+**Siguiente:** llevar al cliente y a contabilidad las preguntas 6 (SKU), 7 (IVA) y 8 (quién factura) de PLAN-PRUEBAS §9; son bloqueantes. Mientras tanto, la fase 4 (integración con MariaDB) no depende de ellas. Fase 5: solo hay Odoo de producción; plan en modo seguro en §8.

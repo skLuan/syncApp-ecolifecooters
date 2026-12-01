@@ -1,0 +1,253 @@
+{
+  "id": 90002,
+  "number": "90002",
+  "parent_id": 0,
+  "status": "cancelled",
+  "currency": "EUR",
+  "version": "11.3.1",
+  "prices_include_tax": false,
+  "date_created_gmt": "2026-11-26T15:19:02",
+  "date_modified_gmt": "2026-11-26T15:20:31",
+  "date_paid_gmt": null,
+  "date_completed_gmt": null,
+  "discount_total": "0.00",
+  "discount_tax": "0.00",
+  "shipping_total": "4.99",
+  "shipping_tax": "0.00",
+  "cart_tax": "0.00",
+  "total": "838.98",
+  "total_tax": "0.00",
+  "payment_method": "viabill_official",
+  "payment_method_title": "",
+  "created_via": "checkout",
+  "tax_lines": [],
+  "fee_lines": [],
+  "coupon_lines": [],
+  "refunds": [],
+  "customer_id": 0,
+  "customer_note": "",
+  "transaction_id": "",
+  "billing": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 2",
+    "company": "",
+    "address_1": "Calle Falsa 2",
+    "address_2": "1º A",
+    "city": "Barcelona",
+    "state": "T",
+    "postcode": "43001",
+    "country": "ES",
+    "email": "cliente-2@example.com",
+    "phone": "+34600000000"
+  },
+  "shipping": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 2",
+    "company": "",
+    "address_1": "Calle Falsa 2",
+    "address_2": "1º A",
+    "city": "Barcelona",
+    "state": "T",
+    "postcode": "43001",
+    "country": "ES",
+    "phone": "+34600000000"
+  },
+  "line_items": [
+    {
+      "id": 9000201,
+      "name": "Patinete Eléctrico Xtreme F1 Max - Azul",
+      "product_id": 56253,
+      "variation_id": 56260,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "795.00",
+      "subtotal_tax": "0.00",
+      "total": "795.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 795,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "colores",
+          "value": "Azul"
+        }
+      ]
+    },
+    {
+      "id": 9000202,
+      "name": "Cubre Cables Patinete eléctrico - Negro",
+      "product_id": 54754,
+      "variation_id": 54756,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "0.00",
+      "subtotal_tax": "0.00",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 0,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "color",
+          "value": "Negro"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 3,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        },
+        {
+          "id": 4,
+          "key": "Instalación en taller",
+          "value": "No (enviar producto suelto)"
+        }
+      ]
+    },
+    {
+      "id": 9000203,
+      "name": "Bolsa Impermeable para Patinete y Bici 3L",
+      "product_id": 56957,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "0.00",
+      "subtotal_tax": "0.00",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 0,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        }
+      ]
+    },
+    {
+      "id": 9000204,
+      "name": "Mando para Limitar/ Deslimitar el Patinete EcoXtrem M41 y Armored",
+      "product_id": 56198,
+      "variation_id": 56201,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "19.00",
+      "subtotal_tax": "0.00",
+      "total": "19.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 19,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "elige-tu-modelo-de-patinete",
+          "value": "M41 ARMORED"
+        },
+        {
+          "id": 2,
+          "key": "seleccionar-tipo",
+          "value": "Normal"
+        },
+        {
+          "id": 3,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 4,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        },
+        {
+          "id": 5,
+          "key": "Instalación en taller",
+          "value": "No (enviar producto suelto)"
+        }
+      ]
+    },
+    {
+      "id": 9000205,
+      "name": "Matrícula DGT para patinete eléctrico homologada | Placa identificativa VMP",
+      "product_id": 53063,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "19.99",
+      "subtotal_tax": "0.00",
+      "total": "19.99",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 19.99,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        }
+      ]
+    }
+  ],
+  "shipping_lines": [
+    {
+      "method_title": "Estándar (24h-48h)",
+      "method_id": "flat_rate",
+      "total": "4.99",
+      "total_tax": "0.00",
+      "taxes": []
+    }
+  ],
+  "meta_data": [
+    {
+      "id": 1,
+      "key": "is_vat_exempt",
+      "value": "no"
+    },
+    {
+      "id": 2,
+      "key": "_wc_order_attribution_source_type",
+      "value": "organic"
+    },
+    {
+      "id": 3,
+      "key": "_wc_order_attribution_utm_source",
+      "value": "google"
+    },
+    {
+      "id": 4,
+      "key": "_wc_order_attribution_utm_medium",
+      "value": "organic"
+    },
+    {
+      "id": 5,
+      "key": "_wc_order_attribution_device_type",
+      "value": "Mobile"
+    },
+    {
+      "id": 6,
+      "key": "viabill_status",
+      "value": "rejected"
+    }
+  ]
+}

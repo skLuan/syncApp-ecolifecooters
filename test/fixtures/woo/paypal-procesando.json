@@ -1,0 +1,236 @@
+{
+  "id": 90006,
+  "number": "90006",
+  "parent_id": 0,
+  "status": "processing",
+  "currency": "EUR",
+  "version": "11.3.1",
+  "prices_include_tax": false,
+  "date_created_gmt": "2026-11-30T19:07:58",
+  "date_modified_gmt": "2026-11-30T19:08:01",
+  "date_paid_gmt": "2026-11-30T19:08:01",
+  "date_completed_gmt": null,
+  "discount_total": "0.00",
+  "discount_tax": "0.00",
+  "shipping_total": "4.99",
+  "shipping_tax": "0.00",
+  "cart_tax": "0.00",
+  "total": "622.99",
+  "total_tax": "0.00",
+  "payment_method": "ppcp-gateway",
+  "payment_method_title": "Paga más tarde de PayPal",
+  "created_via": "checkout",
+  "tax_lines": [],
+  "fee_lines": [],
+  "coupon_lines": [],
+  "refunds": [],
+  "customer_id": 0,
+  "customer_note": "",
+  "transaction_id": "TEST6",
+  "billing": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 6",
+    "company": "",
+    "address_1": "Calle Falsa 6",
+    "address_2": "",
+    "city": "Barcelona",
+    "state": "TO",
+    "postcode": "45001",
+    "country": "ES",
+    "email": "cliente-6@example.com",
+    "phone": "+34600000000"
+  },
+  "shipping": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 6",
+    "company": "",
+    "address_1": "Calle Falsa 6",
+    "address_2": "",
+    "city": "Barcelona",
+    "state": "TO",
+    "postcode": "45001",
+    "country": "ES",
+    "phone": "+34600000000"
+  },
+  "line_items": [
+    {
+      "id": 9000601,
+      "name": "Patinete Eléctrico Ecoxtrem M41 Armored One Pro Homologado DGT - Verde",
+      "product_id": 55466,
+      "variation_id": 56531,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "599.00",
+      "subtotal_tax": "0.00",
+      "total": "599.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 599,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "escoge-el-color",
+          "value": "Verde"
+        }
+      ]
+    },
+    {
+      "id": 9000602,
+      "name": "Cubre Cables Patinete eléctrico - Negro",
+      "product_id": 54754,
+      "variation_id": 54756,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "0.00",
+      "subtotal_tax": "0.00",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 0,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "color",
+          "value": "Negro"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 3,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        },
+        {
+          "id": 4,
+          "key": "Instalación en taller",
+          "value": "No (enviar producto suelto)"
+        }
+      ]
+    },
+    {
+      "id": 9000603,
+      "name": "Bolsa Impermeable para Patinete y Bici 3L",
+      "product_id": 56957,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "0.00",
+      "subtotal_tax": "0.00",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 0,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        }
+      ]
+    },
+    {
+      "id": 9000604,
+      "name": "Mando para Limitar/ Deslimitar el Patinete EcoXtrem M41 y Armored",
+      "product_id": 56198,
+      "variation_id": 56202,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "19.00",
+      "subtotal_tax": "0.00",
+      "total": "19.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 19,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "elige-tu-modelo-de-patinete",
+          "value": "M41 ARMORED"
+        },
+        {
+          "id": 2,
+          "key": "seleccionar-tipo",
+          "value": "Oculto"
+        },
+        {
+          "id": 3,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 4,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        },
+        {
+          "id": 5,
+          "key": "Instalación en taller",
+          "value": "No (enviar producto suelto)"
+        }
+      ]
+    }
+  ],
+  "shipping_lines": [
+    {
+      "method_title": "Estándar (24h-48h)",
+      "method_id": "flat_rate",
+      "total": "4.99",
+      "total_tax": "0.00",
+      "taxes": []
+    }
+  ],
+  "meta_data": [
+    {
+      "id": 1,
+      "key": "is_vat_exempt",
+      "value": "no"
+    },
+    {
+      "id": 2,
+      "key": "_wc_order_attribution_source_type",
+      "value": "organic"
+    },
+    {
+      "id": 3,
+      "key": "_wc_order_attribution_utm_source",
+      "value": "google"
+    },
+    {
+      "id": 4,
+      "key": "_wc_order_attribution_utm_medium",
+      "value": "organic"
+    },
+    {
+      "id": 5,
+      "key": "_wc_order_attribution_device_type",
+      "value": "Mobile"
+    },
+    {
+      "id": 6,
+      "key": "_ppcp_paypal_intent",
+      "value": "CAPTURE"
+    },
+    {
+      "id": 7,
+      "key": "_ppcp_paypal_payment_mode",
+      "value": "live"
+    },
+    {
+      "id": 8,
+      "key": "_ppcp_paypal_payment_source",
+      "value": "paypal"
+    }
+  ]
+}

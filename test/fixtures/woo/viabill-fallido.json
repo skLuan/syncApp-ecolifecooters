@@ -1,0 +1,157 @@
+{
+  "id": 90003,
+  "number": "90003",
+  "parent_id": 0,
+  "status": "failed",
+  "currency": "EUR",
+  "version": "11.3.1",
+  "prices_include_tax": false,
+  "date_created_gmt": "2026-11-29T22:37:57",
+  "date_modified_gmt": "2026-11-29T23:41:09",
+  "date_paid_gmt": null,
+  "date_completed_gmt": null,
+  "discount_total": "0.00",
+  "discount_tax": "0.00",
+  "shipping_total": "4.99",
+  "shipping_tax": "0.00",
+  "cart_tax": "0.00",
+  "total": "1184.99",
+  "total_tax": "0.00",
+  "payment_method": "viabill_official",
+  "payment_method_title": "",
+  "created_via": "checkout",
+  "tax_lines": [],
+  "fee_lines": [],
+  "coupon_lines": [],
+  "refunds": [],
+  "customer_id": 0,
+  "customer_note": "",
+  "transaction_id": "",
+  "billing": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 3",
+    "company": "",
+    "address_1": "Calle Falsa 3",
+    "address_2": "",
+    "city": "Barcelona",
+    "state": "A",
+    "postcode": "03001",
+    "country": "ES",
+    "email": "cliente-3@example.com",
+    "phone": "+34600000000"
+  },
+  "shipping": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 3",
+    "company": "",
+    "address_1": "Calle Falsa 3",
+    "address_2": "",
+    "city": "Barcelona",
+    "state": "A",
+    "postcode": "03001",
+    "country": "ES",
+    "phone": "+34600000000"
+  },
+  "line_items": [
+    {
+      "id": 9000301,
+      "name": "Patinete Eléctrico Rovoron R7 Pro 60V 42Ah Homologado DGT - Negro",
+      "product_id": 55794,
+      "variation_id": 55797,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "1180.00",
+      "subtotal_tax": "0.00",
+      "total": "1180.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 1180,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "escoge-el-color",
+          "value": "Negro"
+        }
+      ]
+    },
+    {
+      "id": 9000302,
+      "name": "Cubre Cables Patinete eléctrico - Negro",
+      "product_id": 54754,
+      "variation_id": 54756,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "0.00",
+      "subtotal_tax": "0.00",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 0,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "color",
+          "value": "Negro"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 3,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        },
+        {
+          "id": 4,
+          "key": "Instalación en taller",
+          "value": "No (enviar producto suelto)"
+        }
+      ]
+    }
+  ],
+  "shipping_lines": [
+    {
+      "method_title": "Estándar (24h-48h)",
+      "method_id": "flat_rate",
+      "total": "4.99",
+      "total_tax": "0.00",
+      "taxes": []
+    }
+  ],
+  "meta_data": [
+    {
+      "id": 1,
+      "key": "is_vat_exempt",
+      "value": "no"
+    },
+    {
+      "id": 2,
+      "key": "_wc_order_attribution_source_type",
+      "value": "organic"
+    },
+    {
+      "id": 3,
+      "key": "_wc_order_attribution_utm_source",
+      "value": "google"
+    },
+    {
+      "id": 4,
+      "key": "_wc_order_attribution_utm_medium",
+      "value": "organic"
+    },
+    {
+      "id": 5,
+      "key": "_wc_order_attribution_device_type",
+      "value": "Desktop"
+    },
+    {
+      "id": 6,
+      "key": "viabill_status",
+      "value": "rejected"
+    }
+  ]
+}

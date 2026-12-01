@@ -11,7 +11,7 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 | D5 | Núcleo + adaptadores, una instancia por cliente | 2026-11-10 | Vigente |
 | D6 | Soportar JSON-2 y JSON-RPC de Odoo | 2026-11-10 | Vigente |
 | D7 | Cola en MySQL compatible con MariaDB, sin `SKIP LOCKED` | 2026-11-10 | Vigente |
-| D8 | Precios sin IVA; Odoo aplica los impuestos | 2026-11-10 | Vigente |
+| D8 | Precios sin IVA; Odoo aplica los impuestos | 2026-11-10 | **En revisión**: la tienda real no desglosa IVA (H12) |
 | D9 | El cobro se queda en WooCommerce | 2026-10-22 | Vigente |
 | D10 | Alcance v1 mínimo: pedidos + stock opcional | 2026-11-10 | Vigente; cancelaciones modificadas por D11 |
 | D11 | Pedidos confirmados y también cancelados; prioridad Contabilidad | 2026-12-01 | Vigente |
@@ -101,6 +101,8 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 ## D8. Precios sin IVA; Odoo aplica los impuestos
 
 **Decisión.** `price_unit` = total de la línea sin IVA (con cupones aplicados) / cantidad. No se fija el impuesto de la línea: Odoo usa el del producto. Así no dependemos del nombre del campo de impuestos de `sale.order.line`, que ha cambiado entre versiones.
+
+> **En revisión (2026-12-01).** Los 44 pedidos reales de noviembre tienen `total_tax = 0`: WooCommerce no calcula IVA y el total cobrado es la suma de las líneas. Con esta decisión, Odoo sumaría un 21 % de más. Pendiente de confirmar con contabilidad: [PLAN-PRUEBAS.md §9](PLAN-PRUEBAS.md#9-preguntas-abiertas), pregunta 7.
 
 **Consecuencias.** Los impuestos en Odoo deben estar como **no incluidos en el precio**. Para detectar desajustes, después de crear cada pedido se compara `amount_total` con lo cobrado y se avisa si hay diferencia; no se bloquea el pedido.
 

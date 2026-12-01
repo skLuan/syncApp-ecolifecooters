@@ -1,0 +1,115 @@
+{
+  "id": 90001,
+  "number": "90001",
+  "parent_id": 0,
+  "status": "cancelled",
+  "currency": "EUR",
+  "version": "11.3.1",
+  "prices_include_tax": false,
+  "date_created_gmt": "2026-11-30T19:55:02",
+  "date_modified_gmt": "2026-11-30T21:04:32",
+  "date_paid_gmt": null,
+  "date_completed_gmt": null,
+  "discount_total": "0.00",
+  "discount_tax": "0.00",
+  "shipping_total": "0.00",
+  "shipping_tax": "0.00",
+  "cart_tax": "0.00",
+  "total": "1390.00",
+  "total_tax": "0.00",
+  "payment_method": "viabill_official",
+  "payment_method_title": "",
+  "created_via": "checkout",
+  "tax_lines": [],
+  "fee_lines": [],
+  "coupon_lines": [],
+  "refunds": [],
+  "customer_id": 0,
+  "customer_note": "",
+  "transaction_id": "",
+  "billing": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 1",
+    "company": "",
+    "address_1": "Calle Falsa 1",
+    "address_2": "",
+    "city": "Barcelona",
+    "state": "B",
+    "postcode": "08001",
+    "country": "ES",
+    "email": "cliente-1@example.com",
+    "phone": "+34600000000"
+  },
+  "shipping": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 1",
+    "company": "",
+    "address_1": "Calle Falsa 1",
+    "address_2": "",
+    "city": "Barcelona",
+    "state": "B",
+    "postcode": "08001",
+    "country": "ES",
+    "phone": "+34600000000"
+  },
+  "line_items": [
+    {
+      "id": 9000101,
+      "name": "Patinete Eléctrico Rovoron R5 Pro Homologado DGT - Negro",
+      "product_id": 56800,
+      "variation_id": 56801,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "1390.00",
+      "subtotal_tax": "0.00",
+      "total": "1390.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 1390,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "colores",
+          "value": "Negro"
+        }
+      ]
+    }
+  ],
+  "shipping_lines": [
+    {
+      "method_title": "Recoger tu compra en nuestra tienda de Cornellà de Llobregat",
+      "method_id": "local_pickup",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": []
+    }
+  ],
+  "meta_data": [
+    {
+      "id": 1,
+      "key": "is_vat_exempt",
+      "value": "no"
+    },
+    {
+      "id": 2,
+      "key": "_wc_order_attribution_source_type",
+      "value": "typein"
+    },
+    {
+      "id": 3,
+      "key": "_wc_order_attribution_utm_source",
+      "value": "(direct)"
+    },
+    {
+      "id": 4,
+      "key": "_wc_order_attribution_device_type",
+      "value": "Mobile"
+    },
+    {
+      "id": 5,
+      "key": "viabill_status",
+      "value": "cancelled"
+    }
+  ]
+}

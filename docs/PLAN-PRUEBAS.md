@@ -1,6 +1,6 @@
 # Plan de pruebas y de trabajo
 
-Estado: **2026-12-01 — fases 0, 1 y 2 hechas** (69 tests unitarios en verde; H1–H7 resueltos). Este documento guía el trabajo mientras el subdominio `sync.ecolifescooters.com` no está activo. Todo lo de las fases 0 a 6 se puede hacer sin el subdominio.
+Estado: **2026-12-01 — fases 0 a 3 hechas** (83 tests unitarios en verde; H1–H7 y H10 resueltos). **Los datos reales de noviembre (fase 3) revelaron dos bloqueos para producción: H11 (SKU) y H12 (IVA).** Ver §9. Este documento guía el trabajo mientras el subdominio `sync.ecolifescooters.com` no está activo. Todo lo de las fases 0 a 6 se puede hacer sin el subdominio.
 
 ## 1. Qué cambió
 
@@ -25,7 +25,17 @@ Hasta ahora el diseño solo enviaba pedidos pagados (`processing,completed`) y d
 | H7 | No hay medición de cobertura (`@vitest/coverage-v8` no está instalado). | No se pueden fijar metas | P1 |
 | H8 | No hay tests automatizados de `MysqlJobQueue`, `id_map`, migraciones, `WooClient`, `config.ts`, `runStockSync` ni `fetchStockChanges`. Lo de MariaDB se verificó a mano el 10 de noviembre. | Regresiones invisibles | P1 (BD), P2 (stock) |
 | H9 | `price_unit = total / cantidad` con cantidad > 1 puede no cuadrar al redondear en Odoo (ej. 100,00 € / 3). Hoy solo genera un aviso, y no hay test. | Total distinto en contabilidad | P1 |
-| H10 | El fixture es inventado. No hay pedidos reales de ViaBill, cancelados, de invitado ni con empresa y NIF. | Falsa confianza en el mapper | P1 |
+| H10 | El fixture es inventado. No hay pedidos reales de ViaBill, cancelados, de invitado ni con empresa y NIF. | Falsa confianza en el mapper | P1 — ✅ 7 fixtures reales en `test/fixtures/woo/` |
+
+Hallazgos en los **44 pedidos reales de noviembre** (`scripts/woo-orders-report.ts`, sin datos personales):
+
+| # | Hallazgo | Impacto | Prioridad |
+|---|---|---|---|
+| H11 | **90 de 92 líneas no tienen SKU** en WooCommerce; los 44 pedidos tienen al menos una línea sin SKU. Solo `ECO-CHALECO-REFLECTANTE` y `SG-K5-PRO-LR-DGT` lo tienen. | **Hoy todos los pedidos irían a `dead`** (`productos sin SKU`). Tampoco funcionaría el stock. | **P0 bloqueante** |
+| H12 | **WooCommerce no calcula IVA**: `total_tax = 0` y sin `tax_lines` en los 44 pedidos, con `prices_include_tax: false`. El total cobrado es la suma de las líneas. Es decir, los precios de la web son finales (IVA incluido de hecho), pero WooCommerce no lo desglosa. | La premisa de [D8](DECISIONES.md#d8) (líneas sin IVA y Odoo suma el impuesto) **no se cumple**: Odoo sumaría un 21 % de más a cada pedido. | **P0 bloqueante** (contabilidad) |
+| H13 | Volumen y mezcla: **38 de 44 pedidos son de ViaBill cancelados** (`viabill_status`: 29 `cancelled`, 5 `rejected`, 4 `pending`); 1 fallido de ViaBill (`rejected`); 5 pagados (4 Stripe, 1 PayPal). | Odoo tendrá muchos más cancelados que ventas. `viabill_status` es el dato del "por qué" que pidió el cliente | Información |
+| H14 | **PayPal** (`ppcp-gateway`) es una tercera pasarela, no documentada. 10 pedidos tienen empresa, pero **ninguno tiene NIF** (el checkout no lo pide). Todos los clientes son invitados. | Facturas B2B sin NIF; conciliación de PayPal | P1 |
+| H15 | El plugin **WooCommerce PDF Invoices** numera facturas en WooCommerce (3 pedidos completados). La **instalación en taller** (+9 a +19,99 €) va sumada dentro del precio de la línea (`_ecolife_install_cost`). Hay regalos a 0 € (28 líneas). Stripe y PayPal guardan su comisión en metas (`_stripe_fee`, `_ppcp_paypal_fees`). | Doble numeración de facturas si Odoo también factura; ingresos de servicio mezclados con producto | P1 (contabilidad) |
 
 ## 3. Comportamiento esperado (lo que los tests fijan)
 
@@ -155,6 +165,16 @@ Necesitamos pedidos reales porque el fixture actual es inventado. Plan:
 2. **Anonimizarlos antes de guardarlos**: nombre, email, teléfono, calle, NIF, IP y `transaction_id` sustituidos por valores ficticios con el mismo formato. Se conservan importes, SKUs, pasarela, estados y la estructura de `meta_data`.
 3. Guardarlos en `test/fixtures/woo/<caso>.json`. Nunca se suben datos reales a Git.
 
+**Hecho (2026-12-01).** `scripts/capture-fixture.ts` copia solo una lista blanca de campos (`scripts/lib/anonymize.ts`, con su test). Antes de escribir, comprueba que ningún valor personal del original aparece en el fixture; si aparece, aborta sin escribir. Para regenerarlos (el orden fija los ids 90001–90007):
+
+```bash
+npx tsx scripts/capture-fixture.ts 57330:viabill-cancelado 57304:viabill-rechazado-varias-lineas \
+  57322:viabill-fallido 57038:stripe-completado-factura 57321:stripe-procesando \
+  57329:paypal-procesando 57120:empresa-instalacion-con-sku
+```
+
+Los tests de `test/woo-real-orders.test.ts` fijan H11–H15 sobre estos pedidos.
+
 Requisito: claves REST de WooCommerce de **solo lectura** (se generan en el admin de WordPress; no dependen del subdominio).
 
 ## 7. Metas de cobertura
@@ -178,9 +198,9 @@ La meta sirve para encontrar huecos, no es un fin en sí misma. Los casos P0 de 
 | **0. Higiene** ✅ | `vitest.config.ts` (excluir `.claude/` y `test/integration`, `test/contract`), `@vitest/coverage-v8`, scripts `test:int`, `test:odoo`, `coverage` | — | Suite limpia y medible (H6, H7) |
 | **1. Tests en rojo** ✅ | Casos P0 de §5.1–5.4 con el `FakeOdoo` con estado | — | La especificación de D11 escrita como tests |
 | **2. Implementación** ✅ | Estado común en el modelo, mapper, reconciliación en `upsertOrder`, `.env.example` (`cancelled`, `ODOO_CONFIRM_ORDERS=true`), documentación | Fase 1 | P0 en verde; H1–H5 resueltos |
-| **3. Fixtures reales** | Script de captura y anonimización; M2, M4, M5 con datos reales | Claves REST de solo lectura | Mapper probado con pedidos de verdad (H10) |
+| **3. Fixtures reales** ✅ | Script de captura y anonimización; M2, M4, M5 con datos reales | Claves REST de solo lectura | Mapper probado con pedidos de verdad (H10) |
 | **4. Integración BD** | §5.6 contra MariaDB de Docker | — | Automatiza lo verificado a mano (H8) |
-| **5. Contrato Odoo** | §5.7 contra una base duplicada | Base duplicada + API key del usuario técnico + versión | Se confirman las suposiciones del `FakeOdoo` |
+| **5. Contrato Odoo** | §5.7. Sin base de pruebas, se hará **contra producción en modo seguro**: solo lecturas (versión, impuestos, productos, permisos) y, para K2–K4, un único pedido de prueba con prefijo `TEST-`, que se cancela al terminar y que contabilidad conoce de antemano | API key del usuario técnico + visto bueno de contabilidad para el pedido de prueba | Se confirman las suposiciones del `FakeOdoo` |
 | **6. Punta a punta local** | `replay-order` con fixtures reales contra el Odoo de pruebas; revisar a mano 10 pedidos con contabilidad. Después, **carga de noviembre** (respuesta 3) | Fases 3 y 5 | Pedidos reales en Odoo de pruebas, revisados por contabilidad |
 | **7. Stock y alertas** | §5.8 y subtarea 10 (alertas por email) | — | P2 |
 | **8. Humo en Hostinger** | Checklist de despliegue y primeros pedidos reales | **Subdominio activo** | Producción |
@@ -196,6 +216,14 @@ Para el cliente o su contabilidad:
 3. **Pedidos acumulados**: ~~¿se cargan?~~ **Respondida: sí, se importa noviembre de 2026 entero como base.** Se hará con `replay-order` en la fase 6, primero contra la base de pruebas de Odoo; los anti-duplicados lo hacen seguro.
 4. **Filtrar por pasarela en Odoo**: hoy la pasarela va en la nota del pedido. ¿Contabilidad necesita filtrar o agrupar por Stripe o ViaBill? Si sí, propuesta: etiquetas del pedido (`tag_ids`). *Sin responder.*
 5. **Facturas**: ¿contabilidad factura desde Odoo a partir de estos pedidos? Sigue fuera de alcance ([D10](DECISIONES.md#d10)), pero condiciona K5.
+
+**Bloqueantes descubiertas con los datos reales (fase 3):**
+
+6. **SKU (H11).** ¿Cómo se identifica cada producto en Odoo? Propuesta: el cliente rellena el SKU en WooCommerce (producto y variación) y la misma **Referencia interna** en Odoo; `scripts/woo-orders-report.ts` lista los productos vendidos sin SKU. Alternativa si no da tiempo: una tabla de correspondencia `product_id/variation_id` de WooCommerce → producto de Odoo, cargada en `id_map`.
+7. **IVA (H12).** ¿Los precios de la web incluyen IVA? Casi seguro que sí (venta a consumidores en España). Si es así, propuesta para contabilidad: en Odoo, impuesto **"21 % incluido en el precio"** en los productos (o forzado por la integración en cada línea), y la integración envía el precio cobrado tal cual. Así `amount_total` coincide al céntimo con lo cobrado. Hace falta reemplazar D8.
+8. **Facturas (H15).** ¿Quién emite la factura legal: el plugin PDF de WooCommerce u Odoo? Si es Odoo, conviene desactivar la numeración del plugin para no tener dos series.
+
+**Producción (2026-12-01):** solo hay acceso a la base de **producción** de Odoo; no se puede crear otra. Consecuencias para la fase 5 en §8.
 
 Accesos que hay que pedir:
 

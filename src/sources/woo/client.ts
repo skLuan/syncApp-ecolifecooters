@@ -57,6 +57,35 @@ export class WooClient {
     return this.request<unknown>('GET', `/orders/${encodeURIComponent(id)}`);
   }
 
+  /**
+   * Todos los pedidos creados en [after, before) (fechas ISO en UTC), página a página.
+   * Para informes y para cargar pedidos antiguos; solo lectura.
+   */
+  async listOrders(q: {
+    after: string;
+    before: string;
+    status?: string[];
+    perPage?: number;
+  }): Promise<unknown[]> {
+    const perPage = q.perPage ?? 100;
+    const all: unknown[] = [];
+    for (let page = 1; ; page++) {
+      const params = new URLSearchParams({
+        after: q.after,
+        before: q.before,
+        dates_are_gmt: 'true',
+        orderby: 'date',
+        order: 'asc',
+        per_page: String(perPage),
+        page: String(page),
+        status: q.status?.length ? q.status.join(',') : 'any',
+      });
+      const batch = await this.request<unknown[]>('GET', `/orders?${params}`);
+      all.push(...batch);
+      if (batch.length < perPage) return all;
+    }
+  }
+
   /** Guarda el ID del destino en el pedido de WooCommerce (visible en "Campos personalizados"). */
   async setOrderMeta(orderId: string, key: string, value: string): Promise<void> {
     await this.request('PUT', `/orders/${encodeURIComponent(orderId)}`, {

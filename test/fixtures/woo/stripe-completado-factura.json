@@ -1,0 +1,191 @@
+{
+  "id": 90004,
+  "number": "90004",
+  "parent_id": 0,
+  "status": "completed",
+  "currency": "EUR",
+  "version": "11.3.1",
+  "prices_include_tax": false,
+  "date_created_gmt": "2026-11-18T23:05:35",
+  "date_modified_gmt": "2026-11-23T18:49:09",
+  "date_paid_gmt": "2026-11-18T23:06:14",
+  "date_completed_gmt": "2026-11-23T18:49:09",
+  "discount_total": "0.00",
+  "discount_tax": "0.00",
+  "shipping_total": "4.99",
+  "shipping_tax": "0.00",
+  "cart_tax": "0.00",
+  "total": "822.99",
+  "total_tax": "0.00",
+  "payment_method": "stripe",
+  "payment_method_title": "Link",
+  "created_via": "checkout",
+  "tax_lines": [],
+  "fee_lines": [],
+  "coupon_lines": [],
+  "refunds": [],
+  "customer_id": 0,
+  "customer_note": "",
+  "transaction_id": "ch_TEST4",
+  "billing": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 4",
+    "company": "",
+    "address_1": "Calle Falsa 4",
+    "address_2": "",
+    "city": "Barcelona",
+    "state": "GR",
+    "postcode": "18001",
+    "country": "ES",
+    "email": "cliente-4@example.com",
+    "phone": "+34600000000"
+  },
+  "shipping": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 4",
+    "company": "",
+    "address_1": "Calle Falsa 4",
+    "address_2": "",
+    "city": "Barcelona",
+    "state": "GR",
+    "postcode": "18001",
+    "country": "ES",
+    "phone": "+34600000000"
+  },
+  "line_items": [
+    {
+      "id": 9000401,
+      "name": "Patinete Eléctrico Ecoxtrem Armored Dual PRO Homologado DGT - Azul",
+      "product_id": 55551,
+      "variation_id": 56669,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "799.00",
+      "subtotal_tax": "0.00",
+      "total": "799.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 799,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "escoge-el-color",
+          "value": "Azul"
+        }
+      ]
+    },
+    {
+      "id": 9000402,
+      "name": "Cubre Cables Patinete eléctrico - Negro",
+      "product_id": 54754,
+      "variation_id": 54756,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "0.00",
+      "subtotal_tax": "0.00",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 0,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "color",
+          "value": "Negro"
+        }
+      ]
+    },
+    {
+      "id": 9000403,
+      "name": "Bolsa Impermeable para Patinete y Bici 3L",
+      "product_id": 56957,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "0.00",
+      "subtotal_tax": "0.00",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 0,
+      "meta_data": []
+    },
+    {
+      "id": 9000404,
+      "name": "Mando para Limitar/ Deslimitar el Patinete EcoXtrem M41 y Armored",
+      "product_id": 56198,
+      "variation_id": 56202,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "19.00",
+      "subtotal_tax": "0.00",
+      "total": "19.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 19,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "elige-tu-modelo-de-patinete",
+          "value": "M41 ARMORED"
+        },
+        {
+          "id": 2,
+          "key": "seleccionar-tipo",
+          "value": "Oculto"
+        }
+      ]
+    }
+  ],
+  "shipping_lines": [
+    {
+      "method_title": "Estándar (24h-48h)",
+      "method_id": "flat_rate",
+      "total": "4.99",
+      "total_tax": "0.00",
+      "taxes": []
+    }
+  ],
+  "meta_data": [
+    {
+      "id": 1,
+      "key": "is_vat_exempt",
+      "value": "no"
+    },
+    {
+      "id": 2,
+      "key": "_wc_order_attribution_source_type",
+      "value": "typein"
+    },
+    {
+      "id": 3,
+      "key": "_wc_order_attribution_utm_source",
+      "value": "(direct)"
+    },
+    {
+      "id": 4,
+      "key": "_wc_order_attribution_device_type",
+      "value": "Mobile"
+    },
+    {
+      "id": 5,
+      "key": "_stripe_upe_payment_type",
+      "value": "card"
+    },
+    {
+      "id": 6,
+      "key": "_stripe_charge_captured",
+      "value": "yes"
+    },
+    {
+      "id": 7,
+      "key": "_stripe_currency",
+      "value": "EUR"
+    }
+  ],
+  "wpo_wcpdf_invoice_number": "TEST-4"
+}

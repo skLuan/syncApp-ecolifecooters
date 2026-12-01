@@ -1,0 +1,306 @@
+{
+  "id": 90007,
+  "number": "90007",
+  "parent_id": 0,
+  "status": "cancelled",
+  "currency": "EUR",
+  "version": "11.3.1",
+  "prices_include_tax": false,
+  "date_created_gmt": "2026-11-22T19:51:53",
+  "date_modified_gmt": "2026-11-22T20:54:13",
+  "date_paid_gmt": null,
+  "date_completed_gmt": null,
+  "discount_total": "0.00",
+  "discount_tax": "0.00",
+  "shipping_total": "4.99",
+  "shipping_tax": "0.00",
+  "cart_tax": "0.00",
+  "total": "362.86",
+  "total_tax": "0.00",
+  "payment_method": "viabill_official",
+  "payment_method_title": "",
+  "created_via": "checkout",
+  "tax_lines": [],
+  "fee_lines": [],
+  "coupon_lines": [],
+  "refunds": [],
+  "customer_id": 0,
+  "customer_note": "",
+  "transaction_id": "",
+  "billing": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 7",
+    "company": "Empresa Prueba 7 SL",
+    "address_1": "Calle Falsa 7",
+    "address_2": "1º A",
+    "city": "Barcelona",
+    "state": "B",
+    "postcode": "08001",
+    "country": "ES",
+    "email": "cliente-7@example.com",
+    "phone": "+34600000000"
+  },
+  "shipping": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 7",
+    "company": "Empresa Prueba 7 SL",
+    "address_1": "Calle Falsa 7",
+    "address_2": "1º A",
+    "city": "Barcelona",
+    "state": "B",
+    "postcode": "08001",
+    "country": "ES",
+    "phone": "+34600000000"
+  },
+  "line_items": [
+    {
+      "id": 9000701,
+      "name": "Patinete Eléctrico Ecoxtrem Linear Homologado DGT",
+      "product_id": 55538,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "269.00",
+      "subtotal_tax": "0.00",
+      "total": "269.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 269,
+      "meta_data": []
+    },
+    {
+      "id": 9000702,
+      "name": "Cubre Cables Patinete eléctrico - Rosa",
+      "product_id": 54754,
+      "variation_id": 54758,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "10.00",
+      "subtotal_tax": "0.00",
+      "total": "10.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 10,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "color",
+          "value": "Rosa"
+        },
+        {
+          "id": 2,
+          "key": "Instalación en taller",
+          "value": "SÍ — INSTALAR EN TALLER (+10,00 €)"
+        },
+        {
+          "id": 3,
+          "key": "Instalar en patinete",
+          "value": "Patinete Eléctrico Ecoxtrem Linear Homologado DGT"
+        },
+        {
+          "id": 4,
+          "key": "_ecolife_requires_install",
+          "value": "yes"
+        },
+        {
+          "id": 5,
+          "key": "_ecolife_install_cost",
+          "value": "10.00"
+        }
+      ]
+    },
+    {
+      "id": 9000703,
+      "name": "Bolsa Impermeable para Patinete y Bici 3L",
+      "product_id": 56957,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "0.00",
+      "subtotal_tax": "0.00",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 0,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        }
+      ]
+    },
+    {
+      "id": 9000704,
+      "name": "Matrícula DGT para patinete eléctrico homologada | Placa identificativa VMP",
+      "product_id": 53063,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "19.99",
+      "subtotal_tax": "0.00",
+      "total": "19.99",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 19.99,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        }
+      ]
+    },
+    {
+      "id": 9000705,
+      "name": "Portamatrículas Patinete Eléctrico Universal",
+      "product_id": 54786,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "22.99",
+      "subtotal_tax": "0.00",
+      "total": "22.99",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 22.99,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "Instalación en taller",
+          "value": "SÍ — INSTALAR EN TALLER (+9,00 €)"
+        },
+        {
+          "id": 2,
+          "key": "Instalar en patinete",
+          "value": "Patinete Eléctrico Ecoxtrem Linear Homologado DGT"
+        },
+        {
+          "id": 3,
+          "key": "_ecolife_requires_install",
+          "value": "yes"
+        },
+        {
+          "id": 4,
+          "key": "_ecolife_install_cost",
+          "value": "9.00"
+        }
+      ]
+    },
+    {
+      "id": 9000706,
+      "name": "Chaleco Reflectante Obligatorio para Patinete Eléctrico",
+      "product_id": 57069,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "5.90",
+      "subtotal_tax": "0.00",
+      "total": "5.90",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "ECO-CHALECO-REFLECTANTE",
+      "price": 5.9,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        }
+      ]
+    },
+    {
+      "id": 9000707,
+      "name": "Casco con Luz EcoXtrem Shock 520 - S/M (Solamente color Azul Oscuro)",
+      "product_id": 55109,
+      "variation_id": 55113,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "29.99",
+      "subtotal_tax": "0.00",
+      "total": "29.99",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 29.99,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "talla",
+          "value": "S/M (Solamente color Azul Oscuro)"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 3,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        }
+      ]
+    }
+  ],
+  "shipping_lines": [
+    {
+      "method_title": "Estándar (24h-48h)",
+      "method_id": "flat_rate",
+      "total": "4.99",
+      "total_tax": "0.00",
+      "taxes": []
+    }
+  ],
+  "meta_data": [
+    {
+      "id": 1,
+      "key": "is_vat_exempt",
+      "value": "no"
+    },
+    {
+      "id": 2,
+      "key": "_wc_order_attribution_source_type",
+      "value": "organic"
+    },
+    {
+      "id": 3,
+      "key": "_wc_order_attribution_utm_source",
+      "value": "google"
+    },
+    {
+      "id": 4,
+      "key": "_wc_order_attribution_utm_medium",
+      "value": "organic"
+    },
+    {
+      "id": 5,
+      "key": "_wc_order_attribution_device_type",
+      "value": "Mobile"
+    },
+    {
+      "id": 6,
+      "key": "viabill_status",
+      "value": "cancelled"
+    }
+  ]
+}

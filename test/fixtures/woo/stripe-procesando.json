@@ -1,0 +1,119 @@
+{
+  "id": 90005,
+  "number": "90005",
+  "parent_id": 0,
+  "status": "processing",
+  "currency": "EUR",
+  "version": "11.3.1",
+  "prices_include_tax": false,
+  "date_created_gmt": "2026-11-29T21:02:13",
+  "date_modified_gmt": "2026-11-29T21:09:25",
+  "date_paid_gmt": "2026-11-29T21:09:25",
+  "date_completed_gmt": null,
+  "discount_total": "0.00",
+  "discount_tax": "0.00",
+  "shipping_total": "4.99",
+  "shipping_tax": "0.00",
+  "cart_tax": "0.00",
+  "total": "534.97",
+  "total_tax": "0.00",
+  "payment_method": "stripe",
+  "payment_method_title": "Tarjeta de Crédito / Débito",
+  "created_via": "checkout",
+  "tax_lines": [],
+  "fee_lines": [],
+  "coupon_lines": [],
+  "refunds": [],
+  "customer_id": 0,
+  "customer_note": "Nota de prueba del cliente",
+  "transaction_id": "ch_TEST5",
+  "billing": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 5",
+    "company": "",
+    "address_1": "Calle Falsa 5",
+    "address_2": "1º A",
+    "city": "Barcelona",
+    "state": "GI",
+    "postcode": "17001",
+    "country": "ES",
+    "email": "cliente-5@example.com",
+    "phone": "+34600000000"
+  },
+  "shipping": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 5",
+    "company": "",
+    "address_1": "Calle Falsa 5",
+    "address_2": "1º A",
+    "city": "Barcelona",
+    "state": "GI",
+    "postcode": "17001",
+    "country": "ES",
+    "phone": "+34600000000"
+  },
+  "line_items": [
+    {
+      "id": 9000501,
+      "name": "Kukirin G2 DGT",
+      "product_id": 55775,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "529.98",
+      "subtotal_tax": "0.00",
+      "total": "529.98",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "",
+      "price": 529.98,
+      "meta_data": []
+    }
+  ],
+  "shipping_lines": [
+    {
+      "method_title": "Estándar (24h-48h)",
+      "method_id": "flat_rate",
+      "total": "4.99",
+      "total_tax": "0.00",
+      "taxes": []
+    }
+  ],
+  "meta_data": [
+    {
+      "id": 1,
+      "key": "_wc_order_attribution_source_type",
+      "value": "typein"
+    },
+    {
+      "id": 2,
+      "key": "_wc_order_attribution_utm_source",
+      "value": "(direct)"
+    },
+    {
+      "id": 3,
+      "key": "_wc_order_attribution_device_type",
+      "value": "Mobile"
+    },
+    {
+      "id": 4,
+      "key": "_stripe_upe_payment_type",
+      "value": "card"
+    },
+    {
+      "id": 5,
+      "key": "is_vat_exempt",
+      "value": "no"
+    },
+    {
+      "id": 6,
+      "key": "_stripe_charge_captured",
+      "value": "yes"
+    },
+    {
+      "id": 7,
+      "key": "_stripe_currency",
+      "value": "EUR"
+    }
+  ]
+}

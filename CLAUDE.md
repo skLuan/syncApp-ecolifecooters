@@ -52,7 +52,7 @@ npm run migrate      # migraciones a mano
 
 ## Contexto del negocio
 
-- Pasarelas: Stripe y ViaBill; en el futuro, BBVA (Redsys). El cobro siempre ocurre en WooCommerce; a Odoo llega el pedido pagado.
+- Pasarelas: Stripe (`stripe`), ViaBill (`viabill_official`) y PayPal (`ppcp-gateway`); en el futuro, BBVA (Redsys). En noviembre de 2026, 38 de 44 pedidos fueron de ViaBill cancelados. El cobro siempre ocurre en WooCommerce; a Odoo llega el pedido pagado.
 - WordPress con Elementor Pro y el tema Bridge, con plantillas de WooCommerce modificadas por un desarrollador anterior. Esta app **no toca** el WordPress: solo usa webhooks y la REST API.
 - Seguimiento de tareas: Notion → *Ecolife Project* → *Instalar y configurar Node app integración* (13 subtareas).
 - Datos personales de clientes de la UE: aplica el RGPD. No registres en los logs datos personales más allá de lo necesario.
