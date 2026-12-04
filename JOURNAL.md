@@ -172,3 +172,13 @@ Las decisiones de diseño con más contexto están en [docs/DECISIONES.md](docs/
 **Aprendido:** `timezone: 'Z'` en mysql2 solo convierte objetos `Date` en el cliente; no cambia la zona de la sesión del servidor. Cualquier `DEFAULT CURRENT_TIMESTAMP` queda en hora del servidor.
 
 **Siguiente:** el cliente migra los SKU (H11, único bloqueo); al terminar, volver a ejecutar `scripts/woo-orders-report.ts` para comprobar que no queda ninguna línea sin SKU. Fase 5 (contrato contra Odoo de producción en modo seguro) con el visto bueno de contabilidad. Comentar a contabilidad la consecuencia de D12 sobre el IVA repercutido.
+
+## 2026-12-02 — D13 (propuesta): base ÷ 1,21 para los pedidos anteriores al IVA
+
+**Hecho:** se registró [D13](docs/DECISIONES.md#d13) como propuesta. Se revisó el código: **no está implementado**. `mapper.ts` copia `line_items[].total` en `totalExclTax` sin mirar `total_tax` ni la fecha.
+
+**Intentado / descartado:** usar solo la condición «sin impuestos». Después de activar el IVA hay pedidos legítimos con IVA 0 (Canarias, exportación, B2B UE), y se les quitaría un 21 % que no se cobró. Se propone fecha de corte **y** sin impuestos.
+
+**Aprendido:** D13 contradice a D12. Con los productos de Odoo sin impuesto (D12), los pedidos de noviembre entran bien tal cual; solo se inflan si Odoo vuelve al 21 % no incluido. Hay que confirmar con contabilidad cuál de las dos configuraciones queda.
+
+**Siguiente:** confirmar la reversión de D12 y la fecha exacta de activación del IVA. Después: `WOO_VAT_INCLUDED_UNTIL` + `WOO_LEGACY_VAT_RATE`, cambio en el mapper con tests sobre los fixtures reales y actualización de ARQUITECTURA.md.

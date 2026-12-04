@@ -15,7 +15,8 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 | D9 | El cobro se queda en WooCommerce | 2026-10-22 | Vigente |
 | D10 | Alcance v1 mínimo: pedidos + stock opcional | 2026-11-10 | Vigente; cancelaciones modificadas por D11 |
 | D11 | Pedidos confirmados y también cancelados; prioridad Contabilidad | 2026-12-01 | Vigente |
-| D12 | Odoo sin IVA en los pedidos: se envía el precio cobrado tal cual | 2026-12-01 | Vigente |
+| D12 | Odoo sin IVA en los pedidos: se envía el precio cobrado tal cual | 2026-12-01 | Vigente; en revisión por D13 |
+| D13 | Pedidos anteriores a activar el IVA: la integración calcula la base (÷ 1,21) | 2026-12-02 | Propuesta; sin implementar |
 
 ---
 
@@ -156,9 +157,50 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 - Impuesto "21 % incluido en el precio" en Odoo: el total cuadra y Odoo desglosa el IVA, pero obliga a configurar bien cada producto en Odoo.
 - Calcular la base (precio / 1,21) en la integración: problemas de redondeo, y repite en código una regla fiscal.
 
+> **En revisión por [D13](#d13) (2026-12-02):** con el IVA activado en WooCommerce, los productos de Odoo volverían a llevar el 21 % no incluido.
+
 **Decisión (del cliente).** Los productos en Odoo van **sin impuesto de venta**. La integración envía `price_unit` = lo cobrado / cantidad, sin impuesto de línea (como ya hacía). Así, `amount_total` = lo cobrado, sin ningún paso extra.
 
 **Consecuencias.**
 - No hace falta cambiar código. El control de totales avisa si algún producto de Odoo conserva un impuesto (`Total distinto` en `sync_log`).
 - **Para contabilidad:** Odoo no registrará el IVA incluido en esos importes como impuesto. Si los precios de la web incluyen IVA, la cuota repercutida no aparecerá desglosada en las ventas de Odoo y habrá que tratarla aparte (declaraciones de IVA, facturas). Revisarlo junto con la pregunta 8 (quién emite la factura legal). Si se pasa a "IVA incluido en el precio" en Odoo, la integración sigue sirviendo igual: solo cambia la configuración de los productos.
 
+
+<a id="d13"></a>
+## D13. Pedidos anteriores a activar el IVA: la integración calcula la base (÷ 1,21)
+
+**Estado.** Propuesta (2026-12-02). **Sin implementar:** hoy `mapper.ts` copia `line_items[].total` en `totalExclTax` tal cual, tenga o no impuestos el pedido. No hay fecha de corte ni división en ningún punto del código.
+
+**Contexto.**
+- Se activa el IVA en WooCommerce: los pedidos nuevos traen `tax_lines` y `total_tax > 0`, y sus `total` de línea ya son la base. En Odoo, los productos vuelven a llevar el **21 % no incluido en el precio**; es decir, se vuelve a la premisa de [D8](#d8) y deja de valer [D12](#d12).
+- Los pedidos de noviembre (anteriores a la activación) siguen con `total_tax = 0` y sin `tax_lines`, pero su total **ya incluye el IVA** (H12 en [PLAN-PRUEBAS.md](PLAN-PRUEBAS.md)). Se van a cargar todos como base ([PLAN-PRUEBAS.md §9](PLAN-PRUEBAS.md#9-preguntas-abiertas), pregunta 3).
+- Si esos pedidos se envían tal cual, Odoo les suma el 21 % encima y entran **inflados un 21 %**.
+- **Premisa:** si en Odoo los productos siguieran sin impuesto (D12), esta conversión **no haría falta** y sería un error aplicarla. D13 solo tiene sentido si D12 se revierte.
+
+**Alternativas.**
+
+| | A. Solo «sin impuestos» | B. Solo fecha de corte | C. Fecha de corte **y** sin impuestos |
+|---|---|---|---|
+| Regla | `total_tax = 0` y sin `tax_lines` → ÷ 1,21 | `date_created_gmt` < corte → ÷ 1,21 | Ambas condiciones a la vez |
+| Complejidad | Baja | Baja | Baja (una variable más) |
+| Riesgo | **Alto**: después de la activación hay pedidos legítimos con IVA 0 (Canarias, Ceuta y Melilla, exportación, B2B intracomunitario). Se les quitaría un 21 % que nunca se cobró | Medio: un pedido anterior al corte que alguien recalculó en el admin (ya con impuestos) se dividiría dos veces | Bajo: solo convierte pedidos antiguos que de verdad no desglosan el IVA |
+| Caducidad | Nunca: la regla vive para siempre | Se puede retirar cuando acabe la carga | Se puede retirar cuando acabe la carga |
+
+**Decisión propuesta: C.** En el mapper de WooCommerce, si `date_created_gmt` < `WOO_VAT_INCLUDED_UNTIL` **y** el pedido no trae impuestos (`total_tax = 0` y `tax_lines` vacío), cada importe se trata como precio con IVA incluido:
+- Líneas de producto, envío y cargos: `totalExclTax = total / (1 + tasa)`; `totalTax = total − totalExclTax`.
+- `order.total` **no cambia**: sigue siendo lo cobrado. Así el control de totales del adaptador (`amount_total` vs lo cobrado) valida la conversión en cada pedido.
+- Variables nuevas: `WOO_VAT_INCLUDED_UNTIL` (fecha ISO en UTC; vacía = desactivado) y `WOO_LEGACY_VAT_RATE` (por defecto `0.21`).
+- Se usa la fecha de **creación**, no la de proceso: un pedido de noviembre que cambia de estado en diciembre (webhook) o se reenvía con `replay-order` recibe el mismo trato.
+- La regla vive en `src/sources/woo/` (es un detalle de cómo WooCommerce guardaba los precios); `src/core/` y el adaptador de Odoo no se enteran.
+
+**Consecuencias.**
+- **Redondeo:** con la base redondeada a 2 decimales por línea, `base × 1,21` puede diferir 1–2 céntimos de lo cobrado (más con cantidades > 1, ver el aprendizaje de la fase 2). No se redondea la base en el mapper; se deja a la precisión de Odoo. Las diferencias aparecerán como `Total distinto` en `sync_log` y el test de contrato K4 dirá si hay que subir la precisión de "Product Price".
+- Repite en código una regla fiscal (el motivo por el que D12 la descartó), pero acotada a un rango de fechas cerrado y desactivable por configuración.
+- Supone que todos los pedidos de antes del corte son a tipo general (21 %). Si hubo alguno a Canarias o fuera de la UE, se cuela con una base equivocada: revisar la lista con `scripts/woo-orders-report.ts` antes de la carga.
+- **Abierto (fuera de D13):** los pedidos legítimos con IVA 0 **después** del corte. Si los productos de Odoo llevan el 21 %, Odoo se lo sumará. Necesitan posiciones fiscales en Odoo o una regla en la integración.
+- Al aceptarse: marcar D12 como "Reemplazada por D13", añadir las variables a `src/config.ts`, `.env.example` y `docs/DESPLIEGUE.md`, y actualizar el mapeo en [ARQUITECTURA.md](ARQUITECTURA.md#mapeo-woocommerce--odoo).
+
+**Pendiente para aceptarla.**
+1. Confirmar con contabilidad que en Odoo los productos llevan el 21 % **no incluido** (reversión de D12).
+2. Fecha y hora exactas de activación del IVA en WooCommerce (→ `WOO_VAT_INCLUDED_UNTIL`).
+3. Tests del mapper con los fixtures de `test/fixtures/woo/` (antes del corte → base ÷ 1,21; después → sin cambios; antes del corte con impuestos → sin cambios) y uno del adaptador que compruebe `amount_total` ≈ lo cobrado.
