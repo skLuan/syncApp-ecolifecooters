@@ -48,4 +48,22 @@ describe('loadConfig', () => {
     );
     expect(() => loadConfig({ ...base, JOBS_TOKEN: 'corto' })).toThrow(/JOBS_TOKEN/);
   });
+
+  it('D13: WOO_VAT_INCLUDED_UNTIL vacío = desactivado; con fecha ISO y zona = Date', () => {
+    expect(loadConfig(base).WOO_VAT_INCLUDED_UNTIL).toBeUndefined();
+    expect(
+      loadConfig({ ...base, WOO_VAT_INCLUDED_UNTIL: '' }).WOO_VAT_INCLUDED_UNTIL,
+    ).toBeUndefined();
+    const c = loadConfig({ ...base, WOO_VAT_INCLUDED_UNTIL: '2026-12-03T00:00:00Z' });
+    expect(c.WOO_VAT_INCLUDED_UNTIL?.toISOString()).toBe('2026-12-03T00:00:00.000Z');
+    expect(c.WOO_LEGACY_VAT_RATE).toBe(0.21);
+    expect(c.WOO_LEGACY_VAT_EXEMPT_SKUS).toEqual([]);
+    expect(
+      loadConfig({ ...base, WOO_LEGACY_VAT_EXEMPT_SKUS: 'ECO-W53063, X' })
+        .WOO_LEGACY_VAT_EXEMPT_SKUS,
+    ).toEqual(['ECO-W53063', 'X']);
+    // sin zona horaria sería ambiguo (¿hora del servidor?): se rechaza
+    expect(() => loadConfig({ ...base, WOO_VAT_INCLUDED_UNTIL: '2026-12-03' })).toThrow();
+    expect(() => loadConfig({ ...base, WOO_LEGACY_VAT_RATE: '21' })).toThrow();
+  });
 });

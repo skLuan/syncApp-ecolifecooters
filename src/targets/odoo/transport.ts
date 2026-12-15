@@ -98,7 +98,9 @@ export class Json2Transport implements OdooTransport {
     if (res.status === 429) throw new RetryableError(`Odoo limitó las peticiones (429)`);
     if (res.status === 404) {
       throw new PermanentError(
-        `Odoo 404 en /json/2/${model}/${method}. ¿La versión es anterior a la 19? Prueba ODOO_API=jsonrpc`,
+        `Odoo 404 en /json/2/${model}/${method}. Revisa ODOO_DB: debe ser el nombre exacto de la base, ` +
+          `en minúsculas en Odoo Online (POST /web/database/list lo muestra; con "${this.conn.db}" no la encuentra). ` +
+          `Si la versión es anterior a la 19, usa ODOO_API=jsonrpc`,
       );
     }
     throw classify(name, message);

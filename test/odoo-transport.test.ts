@@ -38,6 +38,16 @@ describe('Json2Transport (Odoo 19+)', () => {
     );
     await expect(new Json2Transport(conn).call('x', 'y')).rejects.toThrow(RetryableError);
   });
+
+  it('404 (base de datos inexistente, p. ej. mayúsculas en ODOO_DB) = permanente y nombra ODOO_DB', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<!DOCTYPE html><title>Not Found</title>', { status: 404 })),
+    );
+    const call = new Json2Transport({ ...conn, db: 'Demo' }).call('x', 'y');
+    await expect(call).rejects.toThrow(PermanentError);
+    await expect(call).rejects.toThrow(/ODOO_DB.*"Demo"/);
+  });
 });
 
 describe('JsonRpcTransport (Odoo ≤ 18)', () => {

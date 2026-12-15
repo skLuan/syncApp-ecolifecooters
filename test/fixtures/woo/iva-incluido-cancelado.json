@@ -1,0 +1,298 @@
+{
+  "id": 90001,
+  "number": "90001",
+  "parent_id": 0,
+  "status": "cancelled",
+  "currency": "EUR",
+  "version": "11.3.1",
+  "prices_include_tax": true,
+  "date_created_gmt": "2026-12-03T00:36:40",
+  "date_modified_gmt": "2026-12-03T00:37:18",
+  "date_paid_gmt": null,
+  "date_completed_gmt": null,
+  "discount_total": "0.00",
+  "discount_tax": "0.00",
+  "shipping_total": "4.12",
+  "shipping_tax": "0.87",
+  "cart_tax": "433.00",
+  "total": "2519.88",
+  "total_tax": "433.87",
+  "payment_method": "viabill_official",
+  "payment_method_title": "",
+  "created_via": "checkout",
+  "tax_lines": [
+    {
+      "id": 496,
+      "rate_code": "ES-IVA-1",
+      "rate_id": 5,
+      "label": "IVA",
+      "compound": false,
+      "tax_total": "433.00",
+      "shipping_tax_total": "0.87",
+      "rate_percent": 21,
+      "meta_data": [
+        {
+          "id": 4239,
+          "key": "_wcpdf_rate_percentage",
+          "value": "21.0000",
+          "display_key": "_wcpdf_rate_percentage",
+          "display_value": "21.0000"
+        },
+        {
+          "id": 4240,
+          "key": "_wpo_ips_edi_tax_category",
+          "value": "",
+          "display_key": "_wpo_ips_edi_tax_category",
+          "display_value": ""
+        },
+        {
+          "id": 4241,
+          "key": "_wpo_ips_edi_tax_scheme",
+          "value": "",
+          "display_key": "_wpo_ips_edi_tax_scheme",
+          "display_value": ""
+        },
+        {
+          "id": 4242,
+          "key": "_wpo_ips_edi_tax_reason",
+          "value": "",
+          "display_key": "_wpo_ips_edi_tax_reason",
+          "display_value": ""
+        }
+      ]
+    }
+  ],
+  "fee_lines": [],
+  "coupon_lines": [],
+  "refunds": [],
+  "customer_id": 0,
+  "customer_note": "",
+  "transaction_id": "",
+  "billing": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 1",
+    "company": "",
+    "address_1": "Calle Falsa 1",
+    "address_2": "1º A",
+    "city": "Barcelona",
+    "state": "B",
+    "postcode": "08001",
+    "country": "ES",
+    "email": "cliente-1@example.com",
+    "phone": "+34600000000"
+  },
+  "shipping": {
+    "first_name": "Cliente",
+    "last_name": "Prueba 1",
+    "company": "",
+    "address_1": "Calle Falsa 1",
+    "address_2": "1º A",
+    "city": "Barcelona",
+    "state": "B",
+    "postcode": "08001",
+    "country": "ES",
+    "phone": "+34600000000"
+  },
+  "line_items": [
+    {
+      "id": 9000101,
+      "name": "Patinete Eléctrico Rovoron S7 Carbon Edition 84V 37Ah Homologado DGT",
+      "product_id": 55806,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "2057.02",
+      "subtotal_tax": "431.98",
+      "total": "2057.02",
+      "total_tax": "431.98",
+      "taxes": [
+        {
+          "id": 5,
+          "total": "431.98",
+          "subtotal": "431.98"
+        }
+      ],
+      "sku": "ECO-W55806",
+      "price": 2057.024793,
+      "meta_data": []
+    },
+    {
+      "id": 9000102,
+      "name": "Cubre Cables Patinete eléctrico - Negro",
+      "product_id": 54754,
+      "variation_id": 54756,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "0.00",
+      "subtotal_tax": "0.00",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": [
+        {
+          "id": 5,
+          "total": "0.00",
+          "subtotal": "0.00"
+        }
+      ],
+      "sku": "ECO-W54756",
+      "price": 0,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "color",
+          "value": "Negro"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 3,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        },
+        {
+          "id": 4,
+          "key": "Instalación en taller",
+          "value": "No (enviar producto suelto)"
+        }
+      ]
+    },
+    {
+      "id": 9000103,
+      "name": "Bolsa Impermeable para Patinete y Bici 3L",
+      "product_id": 56957,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "0.00",
+      "subtotal_tax": "0.00",
+      "total": "0.00",
+      "total_tax": "0.00",
+      "taxes": [
+        {
+          "id": 5,
+          "total": "0.00",
+          "subtotal": "0.00"
+        }
+      ],
+      "sku": "ECO-W56957",
+      "price": 0,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        }
+      ]
+    },
+    {
+      "id": 9000104,
+      "name": "Matrícula DGT para patinete eléctrico homologada | Placa identificativa VMP",
+      "product_id": 53063,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "19.99",
+      "subtotal_tax": "0.00",
+      "total": "19.99",
+      "total_tax": "0.00",
+      "taxes": [],
+      "sku": "ECO-W53063",
+      "price": 19.99,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        }
+      ]
+    },
+    {
+      "id": 9000105,
+      "name": "Chaleco Reflectante Obligatorio para Patinete Eléctrico",
+      "product_id": 57069,
+      "variation_id": 0,
+      "quantity": 1,
+      "tax_class": "",
+      "subtotal": "4.88",
+      "subtotal_tax": "1.02",
+      "total": "4.88",
+      "total_tax": "1.02",
+      "taxes": [
+        {
+          "id": 5,
+          "total": "1.02",
+          "subtotal": "1.02"
+        }
+      ],
+      "sku": "ECO-W57069",
+      "price": 4.876033,
+      "meta_data": [
+        {
+          "id": 1,
+          "key": "_ecolife_from_customizer",
+          "value": "yes"
+        },
+        {
+          "id": 2,
+          "key": "_ecolife_requires_install",
+          "value": "no"
+        }
+      ]
+    }
+  ],
+  "shipping_lines": [
+    {
+      "method_title": "Estándar (24h-48h)",
+      "method_id": "flat_rate",
+      "total": "4.12",
+      "total_tax": "0.87",
+      "taxes": [
+        {
+          "id": 5,
+          "total": "0.87",
+          "subtotal": ""
+        }
+      ]
+    }
+  ],
+  "meta_data": [
+    {
+      "id": 1,
+      "key": "is_vat_exempt",
+      "value": "no"
+    },
+    {
+      "id": 2,
+      "key": "_wc_order_attribution_source_type",
+      "value": "utm"
+    },
+    {
+      "id": 3,
+      "key": "_wc_order_attribution_utm_source",
+      "value": "chatgpt.com"
+    },
+    {
+      "id": 4,
+      "key": "_wc_order_attribution_device_type",
+      "value": "Mobile"
+    },
+    {
+      "id": 5,
+      "key": "viabill_status",
+      "value": "rejected"
+    }
+  ]
+}
