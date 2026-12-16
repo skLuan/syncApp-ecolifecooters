@@ -262,3 +262,34 @@ Las decisiones de diseño con más contexto están en [docs/DECISIONES.md](docs/
 - Cargar en hPanel `WOO_VAT_INCLUDED_UNTIL` y `WOO_LEGACY_VAT_EXEMPT_SKUS`.
 - Respuesta sobre la factura legal (ADR-0015, bloqueante).
 - Matrícula DGT y 56830 (ADR-0019).
+
+## 2026-12-16 — Flujo de venta completo y ADRs 0023–0032
+
+**Hecho:** 10 ADRs nuevos, todos en estado *Propuesta*:
+- 0023: método de pago estructurado;
+- 0024: registro del cobro y comisiones de Stripe con cuentas puente;
+- 0025: UTM y origen;
+- 0026: completar direcciones de contactos sin pisar datos;
+- 0027: modo pruebas con `SYNC_DRY_RUN`;
+- 0028: dirección del catálogo por fases;
+- 0029: envíos;
+- 0030: pasarela BBVA/Redsys;
+- 0031: flujo venta → factura → cobro, con sus huecos;
+- 0032: CRM y listas, con consentimiento RGPD.
+
+También: recomendación A en ADR-0015 (Odoo emite la factura legal) y preguntas nuevas en `PREGUNTAS-ABIERTAS.md` §11.
+
+**Aprendido (revisando el código):**
+- La pasarela solo llega a Odoo como texto en la nota del pedido.
+- `upsertPartner` nunca actualiza un contacto existente. Por eso los contactos importados se quedan sin calle.
+- Los campos de seguimiento (UTM) no se rellenan, aunque WooCommerce guarda `_wc_order_attribution_*` en 45 de 48 pedidos.
+- Odoo no "comprueba con el banco" antes de facturar: el cobro ya está capturado. El banco solo concilia liquidaciones agrupadas por pasarela.
+
+**Siguiente:**
+- Decidir ADR-0015.
+- Después, implementar en este orden:
+  1. ADR-0027 (dry-run), para probar sin miedo;
+  2. ADR-0026 (direcciones);
+  3. ADR-0023 (método de pago);
+  4. ADR-0025 (UTM);
+  5. con ADR-0015 = A: factura y cobro (ADR-0031 y ADR-0024).

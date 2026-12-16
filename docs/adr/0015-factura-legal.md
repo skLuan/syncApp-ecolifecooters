@@ -20,6 +20,8 @@
 
 Pendiente del cliente y de contabilidad ([PREGUNTAS-ABIERTAS.md](../PREGUNTAS-ABIERTAS.md), pregunta 1).
 
+**Recomendación del equipo técnico (2026-12-16): opción A.** Odoo ya tiene la localización española (pestaña *Datos de la AEAT*), la contabilidad vive allí y evita tener dos series. El flujo completo está en [ADR-0031](0031-flujo-venta-a-factura.md).
+
 ## Alcance
 
 - **Dentro:** que la referencia `WEB-<nº>` llegue a la factura, sea cual sea la opción.

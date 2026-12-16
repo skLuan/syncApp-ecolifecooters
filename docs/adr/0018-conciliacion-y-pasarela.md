@@ -23,4 +23,4 @@
 
 ## Relacionado
 
-- [ADR-0009](0009-cobro-en-woocommerce.md), ADR-0015
+- [ADR-0023](0023-metodo-de-pago-en-odoo.md) (método de pago y etiquetas), [ADR-0024](0024-registro-del-cobro-y-comisiones.md) (cobro y comisiones), [ADR-0009](0009-cobro-en-woocommerce.md), ADR-0015
