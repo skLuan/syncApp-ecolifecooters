@@ -221,6 +221,8 @@ Las fases 0, 1, 2 y 4 se pueden empezar ya. Las fases 3 y 5 necesitan accesos qu
 
 ## 9. Preguntas abiertas
 
+> La lista viva de preguntas para el cliente y contabilidad está en [PREGUNTAS-ABIERTAS.md](PREGUNTAS-ABIERTAS.md); esta sección queda como histórico.
+
 Para el cliente o su contabilidad:
 
 1. **Pedidos *Fallido*** (ej. #57322): ~~¿también se envían?~~ **Respondida (2026-12-01): no entran en Odoo.** Pero el cliente quiere saber **por qué fallaron** para plantear una estrategia (p. ej. rechazos de ViaBill). Pendiente para más adelante: un informe aparte, sin crear nada en Odoo.
