@@ -106,8 +106,11 @@ Validadas al arrancar (`src/config.ts`). Si falta una obligatoria, la app no arr
 | `WOO_WEBHOOK_SECRET` | — | ≥ 8 caracteres; igual al de los webhooks |
 | `SYNC_ORDER_STATUSES` | — (`.env.example`: `processing,completed,cancelled`) | **Obligatorio.** Solo admite `processing`, `completed` y `cancelled` ([D11](DECISIONES.md#d11)); vacío u otro estado → la app no arranca |
 | `WOO_VAT_META_KEYS` | vacío | Metas donde el checkout guarda el NIF |
+| `WOO_VAT_INCLUDED_UNTIL` | vacío (desactivado) | Fecha ISO con zona, ej. `2026-12-03T00:00:00Z`. Pedidos anteriores y sin impuestos → base = total / (1 + tipo) ([D13](DECISIONES.md#d13)) |
+| `WOO_LEGACY_VAT_RATE` | `0.21` | Tipo del IVA incluido en esos pedidos (0–1) |
+| `WOO_LEGACY_VAT_EXEMPT_SKUS` | vacío | SKU exentos que no se convierten (ej. `ECO-W53063`, matrícula DGT) |
 | `TARGET` | `odoo` | Único valor hoy |
-| `ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN`, `ODOO_API_KEY` | — | Usuario técnico |
+| `ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN`, `ODOO_API_KEY` | — | Usuario técnico. `ODOO_DB` es el nombre exacto de la base, en minúsculas en Odoo Online (`eco-volt`); con otra grafía JSON-2 responde 404 |
 | `ODOO_API` | `json2` | `json2` (19+) o `jsonrpc` (≤ 18) |
 | `ODOO_CONFIRM_ORDERS` | `false` (`.env.example`: `true`) | `true` = pedido confirmado ([D11](DECISIONES.md#d11)); `false` = presupuesto |
 | `ODOO_SHIPPING_PRODUCT_SKU` | `ENVIO` | |

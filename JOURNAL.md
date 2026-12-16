@@ -183,12 +183,45 @@ Las decisiones de diseño con más contexto están en [docs/DECISIONES.md](docs/
 
 **Siguiente:** confirmar la reversión de D12 y la fecha exacta de activación del IVA. Después: `WOO_VAT_INCLUDED_UNTIL` + `WOO_LEGACY_VAT_RATE`, cambio en el mapper con tests sobre los fixtures reales y actualización de ARQUITECTURA.md.
 
+## 2026-12-04 — SKU migrados, fase 5 (lecturas) y D13 implementado
+
+**Hecho:**
+- `scripts/sku-audit.ts` (solo lecturas en los dos lados): cruza el catálogo de WooCommerce (595 productos → 983 artículos con variaciones) con la Referencia interna de Odoo y revisa impuestos, productos de servicio y los SKU de los pedidos de un rango. `scripts/lib/env.ts` gana `odooFromEnv()`.
+- **H11 resuelto:** 971/971 SKU de WooCommerce existen activos en Odoo, sin repetidos en ninguno de los dos lados. En los pedidos del 1-11 al 5-12 hay 96 de 100 líneas resolubles.
+- **Fase 5, parte de lectura:** Odoo **20.0+e**, `json2`. El impuesto *21% G* está **no incluido** en todos los productos y en `ENVIO`, y la compañía está en `tax_excluded`. `/products?sku=` de WooCommerce sí encuentra variaciones (se puede quitar el TODO de `findProductBySku`).
+- **WooCommerce activó el IVA** (`calc_taxes = yes`, precios con IVA incluido). Primer pedido con impuestos: 57352 (03-12 00:36 UTC); último sin impuestos: 57330 (30-11 19:55 UTC).
+- **D13 implementado** (alternativa C) y D12 marcado como reemplazado; D8 vuelve a estar vigente.
+  - `WOO_VAT_INCLUDED_UNTIL`, `WOO_LEGACY_VAT_RATE` y `WOO_LEGACY_VAT_EXEMPT_SKUS` en `config.ts`.
+  - `tax_lines` en el esquema.
+  - Tests con los 7 fixtures de noviembre y uno nuevo con IVA (`iva-incluido-cancelado`, pedido 57352).
+- Mensaje del 404 de JSON-2 corregido: ahora apunta a `ODOO_DB`, con test.
+- **Resultado:** 91 tests unitarios (eran 84) y 14 de integración en verde.
+
+**Intentado / descartado:**
+- La primera ejecución de la auditoría falló con 404 en `/json/2/...`, y el mensaje sugería que la versión era anterior a la 19. La causa real: `ODOO_DB=Eco-volt`. Odoo Online nombra la base en minúsculas (`eco-volt`, visible en `POST /web/database/list`), y con otra grafía responde 404 en HTML. Sin la cabecera `X-Odoo-Database` funcionaba. Se corrigió el `.env` local.
+- Descargar las variaciones de una en una tardaba más de 5 minutos. Ahora se descargan de 6 en 6 y las lecturas de Odoo van primero, para fallar rápido: unos 2,5 minutos.
+
+**Aprendido:**
+- `line_items[].sku` en la REST API se calcula con el producto **actual**, no con el del momento de la compra. Por eso los pedidos de noviembre ya traen SKU, salvo el producto 56830 (*Smartgyro Rockway GT 2026*), que ya no existe y aparece en 4 pedidos cancelados.
+- **H17:** la *Matrícula DGT* (ECO-W53063) está exenta en WooCommerce (`tax_status = none`), pero en Odoo lleva el 21 %. Los `line_items` no traen nada que la distinga, así que la integración necesita una lista explícita de SKU exentos para D13.
+- No existe el producto `CARGO` en Odoo. Ningún pedido trae `fee_lines`, pero el primero que los traiga irá a `dead`.
+
+**Siguiente:**
+- **Cliente o contabilidad:**
+  - quitar el impuesto de la *Matrícula DGT* en Odoo (H17);
+  - poner SKU a las 6 variaciones de *Batería 12V* (57338);
+  - decidir qué hacer con los 4 pedidos cancelados del producto 56830 (crear SKU o no cargarlos);
+  - crear `CARGO` en Odoo o confirmar que no habrá cargos;
+  - visto bueno formal a D13.
+- **Local:** añadir al `.env` `WOO_VAT_INCLUDED_UNTIL=2026-12-03T00:00:00Z` y `WOO_LEGACY_VAT_EXEMPT_SKUS=ECO-W53063`.
+- **Fase 5 (escritura):** pedido `TEST-` para K2–K4 con el visto bueno de contabilidad. Después, fase 6 (`replay-order` y carga de noviembre).
+
 ## 2026-12-15 — SKU resueltos (H11) y aclaración D12 / D13
 
 **Hecho:**
 - Se volvió a ejecutar `scripts/woo-orders-report.ts` (1 nov → 16 dic de 2026, 48 pedidos). **H11 casi resuelto:** de 113 líneas solo **4 sin SKU** (antes 90 de 92), y las 4 son el mismo producto: `56830` *Patinete Eléctrico Smartgyro Rockway GT 2026*. Hasta que tenga SKU, esos 4 pedidos irían a `dead`.
 - Los totales cuadran en 48/48 pedidos (líneas + envío + cargos = total).
-- Aclaración del cliente: **D12 es la decisión vigente.** D13 queda como módulo opcional y apagable (apagado por defecto) para los pedidos antiguos, por si siguen sin IVA tras haber añadido el IVA a todos los productos. `docs/DECISIONES.md` actualizado. Sigue sin implementar.
+- Aclaración del cliente: **D12 es la decisión vigente.** D13 queda como módulo opcional y apagable (apagado por defecto) para los pedidos antiguos, por si siguen sin IVA tras haber añadido el IVA a todos los productos. `docs/DECISIONES.md` actualizado. 
 
 **Aprendido:**
 - Ya hay 4 pedidos con `prices_include_tax = true` y `total_tax > 0` (los `completed` con factura del plugin PDF). Son los primeros con IVA desglosado; hay que ver cómo entran en Odoo con los productos sin impuesto (D12): el control de totales avisará si no cuadran.
@@ -202,4 +235,4 @@ Las decisiones de diseño con más contexto están en [docs/DECISIONES.md](docs/
 2. Crear el subdominio y la Node app en Hostinger (pendiente en Notion: Valen y Luan), variables de entorno y cron `/jobs/run`.
 3. Fase 5: test de contrato contra Odoo en modo seguro (`action_cancel`, `date_order`), con el visto bueno de contabilidad.
 4. Cargar las ventas acumuladas de la web (pendiente en Notion) cuando el despliegue esté verificado.
-5. Implementar D13 solo si, tras revisar los pedidos antiguos en Odoo, siguen sin IVA.
+5. Activar `WOO_VAT_INCLUDED_UNTIL` solo si se confirma D13.

@@ -33,6 +33,7 @@ npm run dev                   # http://localhost:3000/health → {"ok":true,"db"
 | `npm run test:int` | Tests de integración contra la MariaDB de `docker compose` (`test/integration/`, BD aparte `ecolife_sync_test`). Requiere `docker compose up -d` |
 | `npm run test:odoo` | Tests de contrato contra Odoo (`test/contract/`); ver PLAN-PRUEBAS §8 antes de usarlo |
 | `npx tsx scripts/woo-orders-report.ts <desde> <hasta>` | Informe de pedidos de WooCommerce sin datos personales (estados, SKU, IVA, ViaBill) |
+| `npx tsx scripts/sku-audit.ts <desde> <hasta>` | Cruza SKU de WooCommerce con la Referencia interna de Odoo, impuestos y productos de servicio. Solo lecturas; ~2,5 min |
 | `npx tsx scripts/capture-fixture.ts <id>:<caso> …` | Descarga pedidos reales y los guarda **anonimizados** en `test/fixtures/woo/` |
 | `npm run lint` / `lint:fix` | Biome (formato + lint) |
 | `npm run typecheck` | TypeScript sin compilar |

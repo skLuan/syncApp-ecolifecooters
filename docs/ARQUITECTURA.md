@@ -168,7 +168,7 @@ MariaDB en Hostinger (MySQL 8 también sirve). Todas las fechas en UTC: el pool 
 | `billing.*`, NIF (meta `_billing_nif`, `billing_nif`, `_billing_vat`, `billing_vat`) | Nombre, empresa, teléfono, `vat`, dirección, país. **Solo al crear**: nunca se sobrescriben datos editados en Odoo |
 | `shipping.*` (si difiere de facturación) | Contacto hijo `type = delivery`; se reutiliza si ya existe con la misma calle y CP |
 | `line_items[].sku` | `product_id` por **Referencia interna** (`default_code`) |
-| `line_items[].total / quantity` | `price_unit` = lo cobrado, con cupones aplicados. WooCommerce no desglosa IVA y los productos de Odoo van sin impuesto ([D12](DECISIONES.md#d12)) |
+| `line_items[].total / quantity` | `price_unit` = base imponible, con cupones aplicados; Odoo suma el impuesto del producto, 21 % no incluido ([D8](DECISIONES.md#d8)). Pedidos creados antes de `WOO_VAT_INCLUDED_UNTIL` y sin impuestos: el total llevaba el IVA dentro y se envía `total / (1 + WOO_LEGACY_VAT_RATE)` ([D13](DECISIONES.md#d13)). Igual para envío y cargos |
 | `shipping_lines` | Línea con el producto `ENVIO` (`ODOO_SHIPPING_PRODUCT_SKU`) |
 | `fee_lines` | Línea con el producto `CARGO` (`ODOO_FEE_PRODUCT_SKU`) |
 | Pasarela, transacción, cupones, nota del cliente | Campo `note`, para la conciliación |

@@ -58,6 +58,14 @@ const EnvSchema = z.object({
     }
   }),
   WOO_VAT_META_KEYS: csv,
+  /** D13: pedidos creados antes de esta fecha (ISO con zona) y sin impuestos llevan el IVA incluido. */
+  WOO_VAT_INCLUDED_UNTIL: z
+    .union([z.literal(''), z.iso.datetime({ offset: true })])
+    .optional()
+    .transform((v) => (v ? new Date(v) : undefined)),
+  WOO_LEGACY_VAT_RATE: z.coerce.number().min(0).max(1).default(0.21),
+  /** D13: SKU exentos de IVA (ej. matrícula DGT) que no se convierten en esos pedidos. */
+  WOO_LEGACY_VAT_EXEMPT_SKUS: csv,
 
   TARGET: z.enum(['odoo']).default('odoo'),
 

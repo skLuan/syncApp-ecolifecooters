@@ -56,8 +56,32 @@ function findVat(order: WooOrder, metaKeys: string[]): string | undefined {
   return undefined;
 }
 
+/**
+ * Pedidos creados antes de activar el IVA en WooCommerce (D13): su total ya incluía el IVA,
+ * pero no lo desglosan. Se convierten a base imponible solo si son anteriores a `until`
+ * Y no traen impuestos; un pedido con IVA 0 legítimo posterior al corte no se toca.
+ */
+export interface LegacyVatOptions {
+  until: Date;
+  /** Tipo con el que se descuenta el IVA incluido, ej. 0.21 */
+  rate: number;
+  /** SKU sin IVA (ej. la matrícula DGT): su importe ya era la base y no se convierte. */
+  exemptSkus?: string[];
+}
+
+export interface WooMapperOptions {
+  vatMetaKeys: string[];
+  legacyVat?: LegacyVatOptions;
+}
+
+function isLegacyVatIncluded(o: WooOrder, legacy: LegacyVatOptions | undefined): boolean {
+  if (!legacy || !o.date_created_gmt) return false;
+  const created = new Date(`${o.date_created_gmt}Z`);
+  return created < legacy.until && o.total_tax === 0 && o.tax_lines.length === 0;
+}
+
 /** Convierte el JSON crudo del webhook/REST de WooCommerce al modelo común. */
-export function wooOrderToOrder(raw: unknown, opts: { vatMetaKeys: string[] }): Order {
+export function wooOrderToOrder(raw: unknown, opts: WooMapperOptions): Order {
   const parsed = WooOrderSchema.safeParse(raw);
   if (!parsed.success) {
     throw new PermanentError(`Pedido WooCommerce con formato inesperado: ${parsed.error.message}`);
@@ -72,11 +96,36 @@ export function wooOrderToOrder(raw: unknown, opts: { vatMetaKeys: string[] }): 
   const name =
     `${o.billing.first_name} ${o.billing.last_name}`.trim() || o.billing.company || email;
 
+  // D13: en pedidos antiguos, `total` es precio con IVA incluido → base = total / (1 + tipo).
+  // `order.total` no cambia: el control de totales del adaptador valida la conversión.
+  const legacy = isLegacyVatIncluded(o, opts.legacyVat);
+  const rate = opts.legacyVat?.rate ?? 0;
+  const exempt = new Set(opts.legacyVat?.exemptSkus ?? []);
+  const amounts = (total: number, tax: number, sku?: string) => {
+    if (!legacy || (sku && exempt.has(sku))) {
+      return { totalExclTax: round2(total), totalTax: round2(tax) };
+    }
+    const base = round2(total / (1 + rate));
+    return { totalExclTax: base, totalTax: round2(total - base) };
+  };
   const charge = (name: string, total: number, tax: number): ChargeLine => ({
     name,
-    totalExclTax: round2(total),
-    totalTax: round2(tax),
+    ...amounts(total, tax),
   });
+  const lines = o.line_items.map((li) => ({
+    externalId: String(li.id),
+    sku: li.sku,
+    name: li.name,
+    quantity: li.quantity,
+    ...amounts(li.total, li.total_tax, li.sku),
+  }));
+  const shipping = o.shipping_lines
+    .filter((s) => s.total !== 0 || s.total_tax !== 0)
+    .map((s) => charge(s.method_title || 'Envío', s.total, s.total_tax));
+  const fees = o.fee_lines.map((f) => charge(f.name || 'Cargo', f.total, f.total_tax));
+  const totalTax = legacy
+    ? round2([...lines, ...shipping, ...fees].reduce((s, l) => s + l.totalTax, 0))
+    : round2(o.total_tax);
 
   return {
     source: 'woocommerce',
@@ -95,26 +144,17 @@ export function wooOrderToOrder(raw: unknown, opts: { vatMetaKeys: string[] }): 
       billing,
       shipping: hasShipping ? toAddress(o.shipping) : undefined,
     },
-    lines: o.line_items.map((li) => ({
-      externalId: String(li.id),
-      sku: li.sku,
-      name: li.name,
-      quantity: li.quantity,
-      totalExclTax: round2(li.total),
-      totalTax: round2(li.total_tax),
-    })),
-    shipping: o.shipping_lines
-      .filter((s) => s.total !== 0 || s.total_tax !== 0)
-      .map((s) => charge(s.method_title || 'Envío', s.total, s.total_tax)),
-    fees: o.fee_lines.map((f) => charge(f.name || 'Cargo', f.total, f.total_tax)),
+    lines,
+    shipping,
+    fees,
     coupons: o.coupon_lines.map((c) => c.code).filter(Boolean),
     payment: {
       method: o.payment_method,
       title: o.payment_method_title,
       transactionId: o.transaction_id || undefined,
     },
-    discountTotal: round2(o.discount_total),
-    totalTax: round2(o.total_tax),
+    discountTotal: legacy ? round2(o.discount_total / (1 + rate)) : round2(o.discount_total),
+    totalTax,
     total: round2(o.total),
     customerNote: o.customer_note || undefined,
   };

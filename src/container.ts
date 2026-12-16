@@ -35,7 +35,17 @@ export function createServices(config: Config, log: FastifyBaseLogger) {
     woo,
     notifier: new LogNotifier(log),
     log,
-    parseOrder: (payload) => wooOrderToOrder(payload, { vatMetaKeys: config.WOO_VAT_META_KEYS }),
+    parseOrder: (payload) =>
+      wooOrderToOrder(payload, {
+        vatMetaKeys: config.WOO_VAT_META_KEYS,
+        legacyVat: config.WOO_VAT_INCLUDED_UNTIL
+          ? {
+              until: config.WOO_VAT_INCLUDED_UNTIL,
+              rate: config.WOO_LEGACY_VAT_RATE,
+              exemptSkus: config.WOO_LEGACY_VAT_EXEMPT_SKUS,
+            }
+          : undefined,
+      }),
     options: {
       syncStatuses: config.SYNC_ORDER_STATUSES,
       maxAttempts: config.JOBS_MAX_ATTEMPTS,

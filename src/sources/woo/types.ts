@@ -62,6 +62,8 @@ export const WooOrderSchema = z.object({
     .default([]),
   fee_lines: z.array(z.object({ name: str, total: money, total_tax: money })).default([]),
   coupon_lines: z.array(z.object({ code: str })).default([]),
+  /** Solo se mira si está vacío (D13): los pedidos anteriores al IVA no traen ninguna. */
+  tax_lines: z.array(z.unknown()).default([]),
   meta_data: z.array(WooMeta).default([]),
 });
 

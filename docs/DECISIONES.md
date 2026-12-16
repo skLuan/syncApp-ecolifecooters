@@ -11,12 +11,12 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 | D5 | Núcleo + adaptadores, una instancia por cliente | 2026-11-10 | Vigente |
 | D6 | Soportar JSON-2 y JSON-RPC de Odoo | 2026-11-10 | Vigente |
 | D7 | Cola en MySQL compatible con MariaDB, sin `SKIP LOCKED` | 2026-11-10 | Vigente |
-| D8 | Precios sin IVA; Odoo aplica los impuestos | 2026-11-10 | Reemplazada por D12 |
+| D8 | Precios sin IVA; Odoo aplica los impuestos | 2026-11-10 | Vigente de nuevo desde D13 (2026-12-04) |
 | D9 | El cobro se queda en WooCommerce | 2026-10-22 | Vigente |
 | D10 | Alcance v1 mínimo: pedidos + stock opcional | 2026-11-10 | Vigente; cancelaciones modificadas por D11 |
 | D11 | Pedidos confirmados y también cancelados; prioridad Contabilidad | 2026-12-01 | Vigente |
-| D12 | Odoo sin IVA en los pedidos: se envía el precio cobrado tal cual | 2026-12-01 | Vigente (confirmada el 2026-12-15); D13 es un módulo opcional encima |
-| D13 | Pedidos anteriores a activar el IVA: la integración calcula la base (÷ 1,21) | 2026-12-02 | Propuesta como módulo opcional, apagado por defecto; sin implementar |
+| D12 | Odoo sin IVA en los pedidos: se envía el precio cobrado tal cual | 2026-12-01 | Reemplazada por D13 |
+| D13 | Pedidos anteriores a activar el IVA: la integración calcula la base (÷ 1,21) | 2026-12-02 | Implementada (2026-12-04); se activa con `WOO_VAT_INCLUDED_UNTIL` |
 
 ---
 
@@ -106,6 +106,8 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 
 > **Reemplazada por [D12](#d12) (2026-12-01).** Los 44 pedidos reales de noviembre tienen `total_tax = 0`: WooCommerce no calcula IVA y el total cobrado es la suma de las líneas. Con esta decisión, Odoo sumaría un 21 % de más. Pendiente de confirmar con contabilidad: [PLAN-PRUEBAS.md §9](PLAN-PRUEBAS.md#9-preguntas-abiertas), pregunta 7.
 
+> **Vigente de nuevo desde [D13](#d13) (2026-12-04):** WooCommerce ya calcula el IVA y Odoo tiene el 21 % no incluido en todos los productos.
+
 **Consecuencias.** Los impuestos en Odoo deben estar como **no incluidos en el precio**. Para detectar desajustes, después de crear cada pedido se compara `amount_total` con lo cobrado y se avisa si hay diferencia; no se bloquea el pedido.
 
 <a id="d9"></a>
@@ -157,7 +159,7 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 - Impuesto "21 % incluido en el precio" en Odoo: el total cuadra y Odoo desglosa el IVA, pero obliga a configurar bien cada producto en Odoo.
 - Calcular la base (precio / 1,21) en la integración: problemas de redondeo, y repite en código una regla fiscal.
 
-> **Confirmada el 2026-12-15.** [D13](#d13) no la reemplaza: es un módulo opcional para los pedidos antiguos, apagable.
+> **Reemplazada por [D13](#d13) (2026-12-04).** Lo comprobado en los dos sistemas (lecturas por API): Odoo 20 tiene el impuesto *21% G* **no incluido** (`price_include = false`, compañía en `tax_excluded`) en los 971 productos que existen en WooCommerce y en `ENVIO`, y WooCommerce calcula el IVA desde el pedido 57352 (03-12-2026 00:36 UTC). Es decir, la configuración real es la de D8, no la de esta decisión.
 
 **Decisión (del cliente).** Los productos en Odoo van **sin impuesto de venta**. La integración envía `price_unit` = lo cobrado / cantidad, sin impuesto de línea (como ya hacía). Así, `amount_total` = lo cobrado, sin ningún paso extra.
 
@@ -169,7 +171,7 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 <a id="d13"></a>
 ## D13. Pedidos anteriores a activar el IVA: la integración calcula la base (÷ 1,21)
 
-**Estado.** Propuesta (2026-12-02). El 2026-12-15 el cliente aclaró que **D12 es la vigente** y que D13 es un módulo pequeño y **fácil de apagar** (variable de entorno, apagado por defecto), pensado por si los pedidos antiguos, vendidos sin IVA, no se actualizan en Odoo tras añadir el IVA a todos los productos. **Sin implementar:** hoy `mapper.ts` copia `line_items[].total` en `totalExclTax` tal cual, tenga o no impuestos el pedido. No hay fecha de corte ni división en ningún punto del código.
+**Estado.** Propuesta el 2026-12-02. **Implementada el 2026-12-04** (alternativa C) en `src/sources/woo/mapper.ts`, desactivada mientras `WOO_VAT_INCLUDED_UNTIL` esté vacía. Los puntos 1 y 2 de "Pendiente para aceptarla" se comprobaron por API (ver abajo).
 
 **Contexto.**
 - Se activa el IVA en WooCommerce: los pedidos nuevos traen `tax_lines` y `total_tax > 0`, y sus `total` de línea ya son la base. En Odoo, los productos vuelven a llevar el **21 % no incluido en el precio**; es decir, se vuelve a la premisa de [D8](#d8) y deja de valer [D12](#d12).
@@ -194,13 +196,13 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 - La regla vive en `src/sources/woo/` (es un detalle de cómo WooCommerce guardaba los precios); `src/core/` y el adaptador de Odoo no se enteran.
 
 **Consecuencias.**
-- **Redondeo:** con la base redondeada a 2 decimales por línea, `base × 1,21` puede diferir 1–2 céntimos de lo cobrado (más con cantidades > 1, ver el aprendizaje de la fase 2). No se redondea la base en el mapper; se deja a la precisión de Odoo. Las diferencias aparecerán como `Total distinto` en `sync_log` y el test de contrato K4 dirá si hay que subir la precisión de "Product Price".
+- **Redondeo:** la base se redondea a 2 decimales por línea (como el resto del modelo común), así que `base × 1,21` puede diferir 1 céntimo por línea de lo cobrado (ej. 100 € → 82,64 + 17,35 = 99,99), y más con cantidades > 1 (ver el aprendizaje de la fase 2). Las diferencias aparecerán como `Total distinto` en `sync_log` y el test de contrato K4 dirá si hay que subir la precisión de "Product Price".
 - Repite en código una regla fiscal (el motivo por el que D12 la descartó), pero acotada a un rango de fechas cerrado y desactivable por configuración.
 - Supone que todos los pedidos de antes del corte son a tipo general (21 %). Si hubo alguno a Canarias o fuera de la UE, se cuela con una base equivocada: revisar la lista con `scripts/woo-orders-report.ts` antes de la carga.
 - **Abierto (fuera de D13):** los pedidos legítimos con IVA 0 **después** del corte. Si los productos de Odoo llevan el 21 %, Odoo se lo sumará. Necesitan posiciones fiscales en Odoo o una regla en la integración.
 - Al aceptarse: marcar D12 como "Reemplazada por D13", añadir las variables a `src/config.ts`, `.env.example` y `docs/DESPLIEGUE.md`, y actualizar el mapeo en [ARQUITECTURA.md](ARQUITECTURA.md#mapeo-woocommerce--odoo).
 
-**Pendiente para aceptarla.**
-1. Confirmar con contabilidad que en Odoo los productos llevan el 21 % **no incluido** (reversión de D12).
-2. Fecha y hora exactas de activación del IVA en WooCommerce (→ `WOO_VAT_INCLUDED_UNTIL`).
-3. Tests del mapper con los fixtures de `test/fixtures/woo/` (antes del corte → base ÷ 1,21; después → sin cambios; antes del corte con impuestos → sin cambios) y uno del adaptador que compruebe `amount_total` ≈ lo cobrado.
+**Pendiente para aceptarla** (estado al 2026-12-04).
+1. ✅ En Odoo los productos llevan el 21 % **no incluido**: comprobado con `scripts/sku-audit.ts` (971 de 971 productos con *21% G*, `price_include = false`). Falta solo que contabilidad lo dé por bueno.
+2. ✅ Activación del IVA en WooCommerce: entre el último pedido sin IVA (57330, 30-11-2026 19:55 UTC) y el primero con IVA (57352, 03-12-2026 00:36 UTC); no hubo pedidos entre medias. Valor recomendado: `WOO_VAT_INCLUDED_UNTIL=2026-12-03T00:00:00Z`. Gracias a la doble condición, cualquier instante de ese intervalo da el mismo resultado.
+3. ✅ Tests del mapper con los fixtures reales (`test/woo-real-orders.test.ts`, bloque D13), incluido `iva-incluido-cancelado` (pedido real con IVA). Pendiente: comprobar `amount_total` contra el Odoo real (fase 5, K4).
