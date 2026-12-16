@@ -215,3 +215,24 @@ Las decisiones de diseño con más contexto están en [docs/DECISIONES.md](docs/
   - visto bueno formal a D13.
 - **Local:** añadir al `.env` `WOO_VAT_INCLUDED_UNTIL=2026-12-03T00:00:00Z` y `WOO_LEGACY_VAT_EXEMPT_SKUS=ECO-W53063`.
 - **Fase 5 (escritura):** pedido `TEST-` para K2–K4 con el visto bueno de contabilidad. Después, fase 6 (`replay-order` y carga de noviembre).
+
+## 2026-12-15 — SKU resueltos (H11) y aclaración D12 / D13
+
+**Hecho:**
+- Se volvió a ejecutar `scripts/woo-orders-report.ts` (1 nov → 16 dic de 2026, 48 pedidos). **H11 casi resuelto:** de 113 líneas solo **4 sin SKU** (antes 90 de 92), y las 4 son el mismo producto: `56830` *Patinete Eléctrico Smartgyro Rockway GT 2026*. Hasta que tenga SKU, esos 4 pedidos irían a `dead`.
+- Los totales cuadran en 48/48 pedidos (líneas + envío + cargos = total).
+- Aclaración del cliente: **D12 es la decisión vigente.** D13 queda como módulo opcional y apagable (apagado por defecto) para los pedidos antiguos, por si siguen sin IVA tras haber añadido el IVA a todos los productos. `docs/DECISIONES.md` actualizado. 
+
+**Aprendido:**
+- Ya hay 4 pedidos con `prices_include_tax = true` y `total_tax > 0` (los `completed` con factura del plugin PDF). Son los primeros con IVA desglosado; hay que ver cómo entran en Odoo con los productos sin impuesto (D12): el control de totales avisará si no cuadran.
+- Aparecen estados no sincronizables: `on-hold` (`bacs`, transferencia) y `pending` (`stripe_klarna`). Hoy no se sincronizan; falta decidir si una transferencia debe entrar al confirmarse el pago.
+- De los 48 pedidos, 40 son ViaBill cancelados (30 `cancelled`, 6 `rejected`, 4 `pending`) y 1 `failed`.
+
+**Intentado / descartado:** nada nuevo.
+
+**Siguiente:**
+1. Poner SKU al producto 56830 y volver a pasar el informe (meta: 0 líneas sin SKU).
+2. Crear el subdominio y la Node app en Hostinger (pendiente en Notion: Valen y Luan), variables de entorno y cron `/jobs/run`.
+3. Fase 5: test de contrato contra Odoo en modo seguro (`action_cancel`, `date_order`), con el visto bueno de contabilidad.
+4. Cargar las ventas acumuladas de la web (pendiente en Notion) cuando el despliegue esté verificado.
+5. Activar `WOO_VAT_INCLUDED_UNTIL` solo si se confirma D13.
