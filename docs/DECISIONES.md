@@ -15,8 +15,8 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 | D9 | El cobro se queda en WooCommerce | 2026-10-22 | Vigente |
 | D10 | Alcance v1 mínimo: pedidos + stock opcional | 2026-11-10 | Vigente; cancelaciones modificadas por D11 |
 | D11 | Pedidos confirmados y también cancelados; prioridad Contabilidad | 2026-12-01 | Vigente |
-| D12 | Odoo sin IVA en los pedidos: se envía el precio cobrado tal cual | 2026-12-01 | Vigente; en revisión por D13 |
-| D13 | Pedidos anteriores a activar el IVA: la integración calcula la base (÷ 1,21) | 2026-12-02 | Propuesta; sin implementar |
+| D12 | Odoo sin IVA en los pedidos: se envía el precio cobrado tal cual | 2026-12-01 | Vigente (confirmada el 2026-12-15); D13 es un módulo opcional encima |
+| D13 | Pedidos anteriores a activar el IVA: la integración calcula la base (÷ 1,21) | 2026-12-02 | Propuesta como módulo opcional, apagado por defecto; sin implementar |
 
 ---
 
@@ -157,7 +157,7 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 - Impuesto "21 % incluido en el precio" en Odoo: el total cuadra y Odoo desglosa el IVA, pero obliga a configurar bien cada producto en Odoo.
 - Calcular la base (precio / 1,21) en la integración: problemas de redondeo, y repite en código una regla fiscal.
 
-> **En revisión por [D13](#d13) (2026-12-02):** con el IVA activado en WooCommerce, los productos de Odoo volverían a llevar el 21 % no incluido.
+> **Confirmada el 2026-12-15.** [D13](#d13) no la reemplaza: es un módulo opcional para los pedidos antiguos, apagable.
 
 **Decisión (del cliente).** Los productos en Odoo van **sin impuesto de venta**. La integración envía `price_unit` = lo cobrado / cantidad, sin impuesto de línea (como ya hacía). Así, `amount_total` = lo cobrado, sin ningún paso extra.
 
@@ -169,7 +169,7 @@ Registro de decisiones de diseño: contexto, alternativas y consecuencias. Las m
 <a id="d13"></a>
 ## D13. Pedidos anteriores a activar el IVA: la integración calcula la base (÷ 1,21)
 
-**Estado.** Propuesta (2026-12-02). **Sin implementar:** hoy `mapper.ts` copia `line_items[].total` en `totalExclTax` tal cual, tenga o no impuestos el pedido. No hay fecha de corte ni división en ningún punto del código.
+**Estado.** Propuesta (2026-12-02). El 2026-12-15 el cliente aclaró que **D12 es la vigente** y que D13 es un módulo pequeño y **fácil de apagar** (variable de entorno, apagado por defecto), pensado por si los pedidos antiguos, vendidos sin IVA, no se actualizan en Odoo tras añadir el IVA a todos los productos. **Sin implementar:** hoy `mapper.ts` copia `line_items[].total` en `totalExclTax` tal cual, tenga o no impuestos el pedido. No hay fecha de corte ni división en ningún punto del código.
 
 **Contexto.**
 - Se activa el IVA en WooCommerce: los pedidos nuevos traen `tax_lines` y `total_tax > 0`, y sus `total` de línea ya son la base. En Odoo, los productos vuelven a llevar el **21 % no incluido en el precio**; es decir, se vuelve a la premisa de [D8](#d8) y deja de valer [D12](#d12).

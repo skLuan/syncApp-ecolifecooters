@@ -42,6 +42,21 @@ Orden recomendado: **Odoo → Hostinger → WooCommerce → prueba**. Cada paso 
    ```
 7. Desplegar y comprobar `https://sync.ecolifescooters.com/health` → `{"ok":true,"db":true}`. Las migraciones se aplican solas (`RUN_MIGRATIONS_ON_START=true`).
 
+### Despliegue por GitHub Actions
+
+El flujo `.github/workflows/ci-deploy.yml` ejecuta typecheck, lint, tests unitarios y de integración (MariaDB 10.11) en cada push y pull request. En `main`, si todo pasa, compila y sube `dist/`, `migrations/` y los `package*.json` por SSH/rsync, ejecuta `npm ci --omit=dev`, reinicia con `tmp/restart.txt` y comprueba `/health`.
+
+Secretos del repositorio (Settings → Secrets and variables → Actions):
+
+| Secreto | Valor |
+|---|---|
+| `HOSTINGER_SSH_HOST`, `HOSTINGER_SSH_PORT`, `HOSTINGER_SSH_USER` | hPanel → Avanzado → Acceso SSH (el puerto suele ser 65002) |
+| `HOSTINGER_SSH_KEY` | clave privada dedicada al despliegue; su pública va en hPanel → Acceso SSH |
+| `HOSTINGER_APP_DIR` | carpeta de la Node app en el servidor |
+| `HEALTH_URL` | `https://sync.ecolifescooters.com/health` |
+
+Las variables de entorno de la app siguen en hPanel; el flujo nunca las toca.
+
 ### Cron en hPanel
 
 hPanel → **Avanzado → Cron Jobs** → cada 5 minutos, comando personalizado:
