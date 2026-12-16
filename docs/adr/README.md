@@ -34,9 +34,9 @@ Un archivo por decisión, con su **alcance** (qué entra, qué queda fuera y qu�
 | [0022](0022-informe-pedidos-fallidos.md) | Informe de pedidos fallidos y rechazos de ViaBill | Propuesta (post-producción) | no | 2026-12-16 |
 | [0023](0023-metodo-de-pago-en-odoo.md) | Método de pago estructurado en el pedido de Odoo | Propuesta | no | 2026-12-16 |
 | [0024](0024-registro-del-cobro-y-comisiones.md) | Registro del cobro y comisiones de Stripe | Propuesta | no | 2026-12-16 |
-| [0025](0025-utm-y-origen.md) | Origen de la venta (UTM) en Odoo | Propuesta | no | 2026-12-16 |
+| [0025](0025-utm-y-origen.md) | Origen de la venta (UTM) en Odoo | Aceptada (implementada) | no | 2026-12-16 |
 | [0026](0026-direcciones-de-contactos.md) | Completar direcciones de contactos existentes | Propuesta | no | 2026-12-16 |
-| [0027](0027-modo-pruebas-dry-run.md) | Modo pruebas (dry-run) | Propuesta | no | 2026-12-16 |
+| [0027](0027-modo-pruebas-dry-run.md) | Modo pruebas (dry-run) | Aceptada (implementada) | no | 2026-12-16 |
 | [0028](0028-direccion-del-catalogo.md) | Dirección del catálogo: hoy web → Odoo, mañana Odoo → web | Propuesta | no | 2026-12-16 |
 | [0029](0029-envios.md) | Envíos y entregas | Propuesta | no | 2026-12-16 |
 | [0030](0030-pasarela-bbva-redsys.md) | Pasarela de pago BBVA (Redsys) en WooCommerce | Propuesta | no | 2026-12-16 |

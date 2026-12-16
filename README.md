@@ -62,7 +62,7 @@ Hostinger detiene la app tras un rato sin tráfico, así que **no hay procesos e
 
 | Método | Ruta | Auth | Uso |
 |---|---|---|---|
-| GET | `/health` | — | Estado de la app y de la base de datos |
+| GET | `/health` | — | Estado de la app y de la base de datos; `dryRun: true` en modo pruebas |
 | POST | `/webhooks/woo` | Firma HMAC | Recibe pedidos de WooCommerce |
 | POST | `/jobs/run` | `Bearer JOBS_TOKEN` | Cron: cola, reintentos y stock |
 | GET | `/status` | `Bearer ADMIN_TOKEN` | Conteo por estado y últimos fallos |

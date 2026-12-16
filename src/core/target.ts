@@ -7,6 +7,8 @@ export interface UpsertResult {
   alreadyExisted: boolean;
   /** Avisos no bloqueantes (ej. diferencia de céntimos en el total) */
   warnings: string[];
+  /** Mensajes informativos para el historial del job (ej. qué se habría escrito en dry-run). */
+  notes?: string[];
   /** Estado al que se llevó el registro en esta llamada; ausente si no cambió. */
   stateChanged?: OrderState;
 }

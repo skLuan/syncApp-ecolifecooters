@@ -149,7 +149,7 @@ MariaDB en Hostinger (MySQL 8 también sirve). Todas las fechas en UTC: el pool 
 | `sync_state` | Clave/valor (cursor de stock `stock.cursor`) | PK `key` |
 | `schema_migrations` | Migraciones aplicadas | PK `name` |
 
-**Estados de un job:** `pending` → `running` → `done` | `failed` (espera reintento) | `dead` (necesita a una persona).
+**Estados de un job:** `pending` → `running` → `done` | `failed` (espera reintento) | `dead` (necesita a una persona) | `dry_run` (procesado en modo pruebas, [ADR-0027](adr/0027-modo-pruebas-dry-run.md)). Un job en `dry_run` no cuenta como hecho: si llega otra vez el mismo evento, vuelve a `pending` con el payload nuevo, y `/jobs/:id/retry` también lo acepta.
 
 **Cómo se reserva un job sin `SKIP LOCKED`:** un `UPDATE … SET status='running', locked_by=<uuid>, attempts=attempts+1 … ORDER BY id LIMIT n` atómico, seguido de un `SELECT … WHERE locked_by=<uuid>`. Funciona en cualquier versión de MariaDB y MySQL. Si un proceso muere con el job en `running`, la reserva caduca a los 5 minutos y otro lo retoma. Probado con dos reservas simultáneas contra MariaDB 10.11.
 
@@ -172,6 +172,7 @@ MariaDB en Hostinger (MySQL 8 también sirve). Todas las fechas en UTC: el pool 
 | `shipping_lines` | Línea con el producto `ENVIO` (`ODOO_SHIPPING_PRODUCT_SKU`) |
 | `fee_lines` | Línea con el producto `CARGO` (`ODOO_FEE_PRODUCT_SKU`) |
 | Pasarela, transacción, cupones, nota del cliente | Campo `note`, para la conciliación |
+| Metas `_wc_order_attribution_*` | *Seguimiento*: `source_id`, `medium_id` y `campaign_id` ([ADR-0025](adr/0025-utm-y-origen.md)). Origen = `utm_source`, o el dominio de `referrer` sin `www.`. Medio = `utm_medium`, o el que corresponde a `source_type`: `organic`, `referral`, `typein` → `direct`, `admin`, `mobile_app` → `app`. Campaña = `utm_campaign`. Valores en minúsculas, con los espacios colapsados y 64 caracteres como máximo. Los de relleno, como `(direct)`, se descartan. Se buscan por nombre (`=ilike` exacto, incluidos los archivados) y se crean si faltan. **Solo al crear** el pedido. Si Odoo los rechaza con un error permanente, el pedido se crea igual, sin ellos, y queda un aviso. `user_agent` y `device_type` no se envían |
 | — | De vuelta en WooCommerce: meta `_odoo_id` con el ID del `sale.order` |
 
 Los cupones no generan línea propia, porque ya están descontados en el total de cada línea.

@@ -13,6 +13,8 @@ export interface AppServices {
     syncStatuses: string[];
     version: string;
     targetName: string;
+    /** Modo pruebas (ADR-0027). */
+    dryRun?: boolean;
   };
   queue: JobQueue;
   processor: { run(limit?: number): Promise<RunSummary> };

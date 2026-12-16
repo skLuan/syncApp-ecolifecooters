@@ -6,8 +6,17 @@ export class MemoryQueue implements JobQueue {
   jobs: (Job & { runAfter: number })[] = [];
   private seq = 0;
 
+  /** `dryRun`: como MysqlJobQueue en modo pruebas, los jobs terminan en `dry_run`. */
+  constructor(private readonly opts: { dryRun?: boolean } = {}) {}
+
   async enqueue(job: NewJob) {
-    if (this.jobs.some((j) => j.dedupeKey === job.dedupeKey)) return false;
+    const existing = this.jobs.find((j) => j.dedupeKey === job.dedupeKey);
+    if (existing?.status === 'dry_run') {
+      Object.assign(existing, { status: 'pending', payload: job.payload, attempts: 0 });
+      Object.assign(existing, { lastError: null, runAfter: 0 });
+      return true;
+    }
+    if (existing) return false;
     this.jobs.push({
       id: ++this.seq,
       type: job.type,
@@ -34,7 +43,7 @@ export class MemoryQueue implements JobQueue {
   }
 
   async complete(id: number) {
-    this.byId(id).status = 'done';
+    this.byId(id).status = this.opts.dryRun ? 'dry_run' : 'done';
   }
 
   async fail(id: number, error: string, opts: { retryInSeconds?: number; dead?: boolean }) {
@@ -46,7 +55,7 @@ export class MemoryQueue implements JobQueue {
 
   async retry(id: number) {
     const j = this.jobs.find((x) => x.id === id);
-    if (!j || (j.status !== 'failed' && j.status !== 'dead')) return false;
+    if (!j || !['failed', 'dead', 'dry_run'].includes(j.status)) return false;
     j.status = 'pending';
     j.attempts = 0;
     j.runAfter = 0;
@@ -54,7 +63,14 @@ export class MemoryQueue implements JobQueue {
   }
 
   async stats() {
-    const out: Record<JobStatus, number> = { pending: 0, running: 0, done: 0, failed: 0, dead: 0 };
+    const out: Record<JobStatus, number> = {
+      pending: 0,
+      running: 0,
+      done: 0,
+      failed: 0,
+      dead: 0,
+      dry_run: 0,
+    };
     for (const j of this.jobs) out[j.status] += 1;
     return out;
   }

@@ -1,28 +1,43 @@
 # ADR-0027. Modo pruebas (dry-run)
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada (implementada)
 - **Fecha:** 2026-12-16
 - **Bloquea producción:** no
 
 ## Contexto
 
-Solo existe la base de **producción** de Odoo. Las pruebas se hacen con pedidos reales ([ADR-0016](0016-carga-historica.md)) y a mano, lo que obliga a borrar después. Hace falta poder ver qué haría la app **sin escribir nada**.
+Solo existe la base de **producción** de Odoo. Las pruebas se hacen con pedidos reales ([ADR-0016](0016-carga-historica.md)) y a mano, y después hay que borrarlas. Hace falta poder ver qué haría la app **sin escribir nada**.
 
-## Decisión propuesta
+## Decisión
 
-- Variable `SYNC_DRY_RUN=true`. En `src/container.ts`, el transporte de Odoo se envuelve en un `DryRunTransport` que:
-  - deja pasar las lecturas (`search_read`, `read`, `search_count`, `fields_get`);
-  - intercepta las escrituras (`create`, `write`, `unlink`, `action_*`, `message_post`): no las envía, devuelve IDs ficticios negativos y registra en `sync_log` el modelo, el método y los valores que **habría** enviado.
-- En dry-run tampoco se escribe en WooCommerce: nada de `setOrderMeta` ni de stock.
-- Los jobs en dry-run terminan en un estado propio (`dry_run`), para no marcarlos como hechos.
-- La misma opción (`--dry-run`) en `replay-order` y en los scripts de reparación ([ADR-0026](0026-direcciones-de-contactos.md)).
-- El núcleo no cambia: el modo vive en el transporte y en el container (regla 1 de `CLAUDE.md`).
+Variable `SYNC_DRY_RUN=true`. El modo se arma en el container y en el registro de destinos (`src/targets/index.ts`), y el núcleo no sabe nada de él (regla 1 de `CLAUDE.md`).
+
+- **Odoo:** `DryRunTransport` (`src/targets/odoo/dry-run.ts`) envuelve el transporte real.
+  - Deja pasar las lecturas: `search_read`, `read`, `search`, `search_count`, `fields_get`, `name_search` y `read_group`.
+  - **Intercepta cualquier otro método**: `create`, `write`, `unlink`, `action_*`, `message_post`… Se usa una lista blanca de lecturas, no una lista negra de escrituras: un método nuevo nunca se cuela.
+  - `create` devuelve IDs negativos (-1, -2…).
+  - `write`, `action_confirm` y `action_cancel` cambian un estado simulado, y `read` lo pone encima del real. Así el adaptador recorre el mismo camino que en producción: confirma, restaura la fecha, cancela y comprueba la cancelación.
+- **id_map:** `DryRunIdMap` lee de la tabla y escribe en memoria. Sin esto, los IDs negativos llegarían a `id_map` y la ejecución real creería que el pedido ya existe.
+- **Por pedido:** `DryRunTarget` vacía el estado simulado antes de cada pedido. Después devuelve en `UpsertResult.notes` una línea por escritura interceptada, la base imponible y el IVA de WooCommerce. El procesador las guarda en `sync_log` con nivel `info`. `notes` es un campo genérico del contrato, no específico del dry-run.
+- **RGPD:** en las notas de `res.partner` se ocultan `email`, `phone`, `mobile`, `vat`, `street` y `street2`.
+- **WooCommerce:** `DryRunWooClient` no escribe `_odoo_id` ni el stock: lo deja en `sync_log`. `ReadOnlyStateStore` lee el cursor de stock pero no lo mueve.
+- **Cola:** los jobs terminan en `dry_run` (migración `002_sync_jobs_dry_run.sql`), no en `done`. Para que el modo real no los pierda por la deduplicación, un evento repetido vuelve a poner en cola un job en `dry_run`, con el payload nuevo. `POST /jobs/:id/retry` también lo acepta.
+- **Control de totales:** no se hace. `amount_total` lo calcula Odoo con sus impuestos y no se puede simular. El adaptador salta la comparación cuando no hay importe.
+- `/health` devuelve `dryRun`, y el arranque lo avisa en el log.
 
 ## Alcance
 
-- **Dentro:** ver el resultado completo de un pedido (cliente, líneas, precios, IVA estimado) sin crear nada.
-- **Fuera:** un Odoo de pruebas (no existe); simular las respuestas de Odoo tras una escritura (en dry-run, el control de totales usa el cálculo local).
-- **Pendiente:** una migración nueva si hace falta el estado `dry_run` en `sync_jobs`.
+- **Dentro:** ver el resultado completo de un pedido (cliente, líneas, precios, UTM, transiciones y base imponible) sin crear nada.
+- **Fuera:**
+  - un Odoo de pruebas (no existe);
+  - simular los cálculos de Odoo tras una escritura: impuestos, `amount_total`, numeración.
+- **Pendiente:** la opción `--dry-run` en `replay-order` y en los scripts de reparación ([ADR-0026](0026-direcciones-de-contactos.md)). Esos scripts todavía no existen: cuando se escriban, deben usar `DryRunTransport` y `DryRunIdMap`.
+
+## Consecuencias
+
+- El modo se puede activar en producción sin riesgo para Odoo ni para la tienda. Los errores reales, como un SKU que falta, siguen terminando en `dead`.
+- Las lecturas sí se hacen, así que el dry-run gasta peticiones de la API como el modo real.
+- Tests: `test/dry-run.test.ts` y la cola en `test/integration/queue.int.test.ts`.
 
 ## Relacionado
 

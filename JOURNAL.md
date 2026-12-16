@@ -293,3 +293,36 @@ También: recomendación A en ADR-0015 (Odoo emite la factura legal) y preguntas
   3. ADR-0023 (método de pago);
   4. ADR-0025 (UTM);
   5. con ADR-0015 = A: factura y cobro (ADR-0031 y ADR-0024).
+
+## 2026-12-16 — ADR-0027 (dry-run) y ADR-0025 (UTM) implementados
+
+**Hecho:**
+- **Dry-run (ADR-0027):** `SYNC_DRY_RUN=true`.
+  - `DryRunTransport` deja pasar las lecturas de Odoo (lista blanca) y simula las escrituras con IDs negativos y un estado simulado. El adaptador recorre el mismo camino que en producción.
+  - `DryRunIdMap` no toca `id_map`.
+  - `DryRunTarget` devuelve las escrituras como `notes`, un campo nuevo y genérico de `UpsertResult` que el procesador guarda en `sync_log`. Los datos personales del contacto se ocultan.
+  - `DryRunWooClient` y `ReadOnlyStateStore`: ni `_odoo_id`, ni stock, ni cursor.
+  - Migración `002`: estado `dry_run` en `sync_jobs`. Un evento repetido o `/jobs/:id/retry` lo vuelve a poner en cola.
+  - `/health` muestra `dryRun`.
+- **UTM (ADR-0025):** el mapper saca `attribution` de las metas `_wc_order_attribution_*`, ya normalizado. El adaptador busca o crea `utm.source`, `utm.medium` y `utm.campaign` y los pone en el `sale.order` al crearlo. Un error permanente en UTM solo avisa.
+- Docs: ADRs 0025 y 0027 pasan a *Aceptada (implementada)*; también `ARQUITECTURA.md` (mapeo y estados), `OPERACION.md` (procedimiento de dry-run), `DESPLIEGUE.md`, `.env.example` y `README.md`.
+- 21 tests nuevos (112 en total), typecheck y lint en verde.
+
+**Intentado / descartado:**
+- Registrar las escrituras desde el propio transporte en `sync_log`: el transporte no conoce el job. Se descartó en favor de `notes` en el resultado.
+- Que en dry-run el job terminara en `done`: la deduplicación impediría después procesarlo de verdad.
+- Lista negra de métodos de escritura: un método nuevo se colaría. Se usa una lista blanca de lecturas.
+- Simular `amount_total`: depende de los impuestos de Odoo. En dry-run se omite y el adaptador salta el control de totales.
+
+**Aprendido:**
+- Las metas reales se llaman `_wc_order_attribution_utm_source` (no `_utm_source`). En tráfico directo, `utm_source = "(direct)"`.
+- En la doc de la base (`/doc/utm.campaign.json`), `utm.campaign` exige `name` y `title`, y `utm.medium` tiene `active`. Si no se busca con `active_test: false`, un medio archivado acaba duplicado.
+- `=ilike` toma `_` como comodín: `black_friday` encajaría con `black-friday`. Hay que escaparlo.
+
+**No verificado:**
+- Tests de integración de la cola (`npm run test:int`): Docker no estaba en marcha.
+- Dry-run contra el Odoo real: pendiente de un pedido real con `SYNC_DRY_RUN=true`.
+
+**Siguiente:**
+- Probar el dry-run en local contra `eco-volt` con 2–3 pedidos de noviembre y revisar las notas con contabilidad.
+- ADR-0026 (direcciones) y ADR-0023 (método de pago); `replay-order` con `--dry-run`.

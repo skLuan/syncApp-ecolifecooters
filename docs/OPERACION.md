@@ -91,6 +91,28 @@ curl -s -X POST -H "Authorization: Bearer <JOBS_TOKEN>" $SYNC/jobs/run
 
 ---
 
+## Modo pruebas (dry-run)
+
+Solo existe la base de producción de Odoo. Para ver qué haría la app sin escribir nada ([ADR-0027](adr/0027-modo-pruebas-dry-run.md)):
+
+1. hPanel → variables de entorno → `SYNC_DRY_RUN=true` y reinicia. `/health` muestra `"dryRun": true`, y el log de arranque lo avisa.
+2. Los webhooks y `/jobs/run` funcionan igual, pero:
+   - las lecturas de Odoo son reales: productos por SKU, clientes, pedido existente;
+   - las escrituras (`create`, `write`, `action_*`…) **no salen**: cada una queda en `sync_log` como `[dry-run] Odoo sale.order.create → id [-3]: {…}`, con IDs negativos ficticios;
+   - el email, el teléfono, el NIF y la calle del cliente se ocultan (`«oculto»`);
+   - no se guarda nada en `id_map`, ni `_odoo_id` en WooCommerce, ni el stock de la tienda; el cursor de stock no avanza;
+   - el job termina en `dry_run`, no en `done`.
+3. Revisa el resultado en phpMyAdmin:
+   ```sql
+   SELECT created_at, level, message FROM sync_log WHERE entity_key = 'order:<id>' ORDER BY id;
+   ```
+   La nota `Base imponible …` da la base que se enviaría y el IVA de WooCommerce. El total con IVA lo calcularía Odoo al crear, así que en dry-run **no hay control de totales**.
+4. Para salir: `SYNC_DRY_RUN=false` y reinicia. Los jobs en `dry_run` se procesan de verdad cuando WooCommerce reenvía el evento (cambio de estado, o *Webhook → reenviar*) o con `POST /jobs/:id/retry`.
+
+Un error real, como un SKU que falta, termina en `dead` también en dry-run, igual que en producción.
+
+---
+
 ## Apagar la sincronización (vuelta atrás)
 
 Si la integración está causando problemas en plena venta:

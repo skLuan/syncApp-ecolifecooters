@@ -110,6 +110,7 @@ Validadas al arrancar (`src/config.ts`). Si falta una obligatoria, la app no arr
 | `WOO_LEGACY_VAT_RATE` | `0.21` | Tipo del IVA incluido en esos pedidos (0–1) |
 | `WOO_LEGACY_VAT_EXEMPT_SKUS` | vacío | SKU exentos que no se convierten (ej. `ECO-W53063`, matrícula DGT) |
 | `TARGET` | `odoo` | Único valor hoy |
+| `SYNC_DRY_RUN` | `false` | `true` = modo pruebas: lee, pero no escribe en Odoo ni en WooCommerce ([ADR-0027](adr/0027-modo-pruebas-dry-run.md), [OPERACION.md](OPERACION.md#modo-pruebas-dry-run)). Requiere la migración `002` |
 | `ODOO_URL`, `ODOO_DB`, `ODOO_LOGIN`, `ODOO_API_KEY` | — | Usuario técnico. `ODOO_DB` es el nombre exacto de la base, en minúsculas en Odoo Online (`eco-volt`); con otra grafía JSON-2 responde 404 |
 | `ODOO_API` | `json2` | `json2` (19+) o `jsonrpc` (≤ 18) |
 | `ODOO_CONFIRM_ORDERS` | `false` (`.env.example`: `true`) | `true` = pedido confirmado ([D11](adr/0011-pedidos-confirmados-y-cancelados.md)); `false` = presupuesto |

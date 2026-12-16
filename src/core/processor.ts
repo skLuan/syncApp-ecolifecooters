@@ -145,6 +145,15 @@ export class JobProcessor {
     assertOrderSyncable(order);
     const result = await this.d.target.upsertOrder(order);
 
+    for (const note of result.notes ?? []) {
+      await this.d.syncLog.write({
+        jobId: job.id,
+        entityKey: job.entityKey,
+        level: 'info',
+        message: note,
+      });
+    }
+
     for (const w of result.warnings) {
       await this.d.syncLog.write({
         jobId: job.id,

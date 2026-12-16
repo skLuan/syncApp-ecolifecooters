@@ -8,6 +8,7 @@ export async function healthRoutes(app: FastifyInstance, s: AppServices) {
       ok: db,
       db,
       target: s.settings.targetName,
+      dryRun: s.settings.dryRun ?? false,
       version: s.settings.version,
       time: new Date().toISOString(),
     });

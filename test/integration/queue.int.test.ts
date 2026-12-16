@@ -38,6 +38,34 @@ describe('migraciones', () => {
     expect(await runMigrations(testConfig, silent)).toEqual([]);
     const [rows] = await db.query<RowDataPacket[]>('SELECT name FROM schema_migrations');
     expect(rows.map((r) => r.name)).toContain('001_init.sql');
+    expect(rows.map((r) => r.name)).toContain('002_sync_jobs_dry_run.sql');
+  });
+});
+
+describe('MysqlJobQueue en dry-run (ADR-0027)', () => {
+  it('el job termina en dry_run; el mismo evento lo vuelve a poner en cola con el payload nuevo', async () => {
+    const dry = new MysqlJobQueue(db, { dryRun: true });
+    await dry.enqueue(job(40, { v: 1 }));
+    const [claimed] = await dry.claim(1);
+    await dry.complete(claimed?.id ?? 0);
+    expect(await row(claimed?.id ?? 0)).toMatchObject({ status: 'dry_run' });
+    expect((await queue.stats()).dry_run).toBe(1);
+
+    // Ya en modo real: el webhook repetido no se descarta por la deduplicación
+    expect(await queue.enqueue(job(40, { v: 2 }))).toBe(true);
+    expect(await row(claimed?.id ?? 0)).toMatchObject({ status: 'pending', attempts: 0 });
+    const [again] = await queue.claim(1);
+    expect(again?.payload).toEqual({ v: 2 });
+    await queue.complete(again?.id ?? 0);
+    expect(await queue.enqueue(job(40))).toBe(false);
+  });
+
+  it('retry acepta un job en dry_run', async () => {
+    const dry = new MysqlJobQueue(db, { dryRun: true });
+    await dry.enqueue(job(41));
+    const [claimed] = await dry.claim(1);
+    await dry.complete(claimed?.id ?? 0);
+    expect(await queue.retry(claimed?.id ?? 0)).toBe(true);
   });
 });
 

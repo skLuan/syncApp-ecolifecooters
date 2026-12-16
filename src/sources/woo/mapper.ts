@@ -1,5 +1,5 @@
 import { PermanentError } from '../../core/errors.js';
-import type { Address, ChargeLine, Order, OrderState } from '../../core/model.js';
+import type { Address, Attribution, ChargeLine, Order, OrderState } from '../../core/model.js';
 import { type WooAddress, type WooOrder, WooOrderSchema } from './types.js';
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -80,6 +80,60 @@ function isLegacyVatIncluded(o: WooOrder, legacy: LegacyVatOptions | undefined):
   return created < legacy.until && o.total_tax === 0 && o.tax_lines.length === 0;
 }
 
+/** Prefijo de las metas de *order attribution* de WooCommerce. */
+const ATTRIBUTION_PREFIX = '_wc_order_attribution_';
+/** Longitud máxima de un valor UTM: evita llenar Odoo de nombres basura. */
+const UTM_MAX_LENGTH = 64;
+/** Valores de relleno de WooCommerce que no son un origen real. */
+const UTM_PLACEHOLDERS = new Set(['(direct)', '(none)', '(not set)', '(admin)', '(unknown)']);
+/** Medio cuando la visita no trae `utm_medium` (ADR-0025). `utm` y `unknown` no dicen nada. */
+const SOURCE_TYPE_MEDIUM: Readonly<Record<string, string>> = {
+  organic: 'organic',
+  referral: 'referral',
+  typein: 'direct',
+  admin: 'admin',
+  mobile_app: 'app',
+};
+
+/** Minúsculas y espacios colapsados, para no tener "Google" y "google" en Odoo. */
+export function normalizeUtm(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const v = value.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, UTM_MAX_LENGTH).trim();
+  return v && !UTM_PLACEHOLDERS.has(v) ? v : undefined;
+}
+
+function referrerDomain(referrer: unknown): string | undefined {
+  if (typeof referrer !== 'string' || !referrer.trim()) return undefined;
+  try {
+    return normalizeUtm(new URL(referrer.trim()).hostname.replace(/^www\./, ''));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Origen de la venta (ADR-0025). Usa los UTM; si faltan, el medio sale de `source_type`
+ * y el origen, del dominio de `referrer`. No lee `user_agent` ni otros datos del dispositivo.
+ */
+export function wooAttribution(o: WooOrder): Attribution | undefined {
+  const meta = (name: string) =>
+    o.meta_data.find((m) => m.key === `${ATTRIBUTION_PREFIX}${name}`)?.value;
+  const sourceType = normalizeUtm(meta('source_type'));
+  const attribution: Attribution = {
+    source: normalizeUtm(meta('utm_source')) ?? referrerDomain(meta('referrer')),
+    medium:
+      normalizeUtm(meta('utm_medium')) ??
+      (sourceType && Object.hasOwn(SOURCE_TYPE_MEDIUM, sourceType)
+        ? SOURCE_TYPE_MEDIUM[sourceType]
+        : undefined),
+    campaign: normalizeUtm(meta('utm_campaign')),
+  };
+  const present = Object.fromEntries(
+    Object.entries(attribution).filter(([, v]) => v !== undefined),
+  ) as Attribution;
+  return Object.keys(present).length ? present : undefined;
+}
+
 /** Convierte el JSON crudo del webhook/REST de WooCommerce al modelo común. */
 export function wooOrderToOrder(raw: unknown, opts: WooMapperOptions): Order {
   const parsed = WooOrderSchema.safeParse(raw);
@@ -157,5 +211,6 @@ export function wooOrderToOrder(raw: unknown, opts: WooMapperOptions): Order {
     totalTax,
     total: round2(o.total),
     customerNote: o.customer_note || undefined,
+    attribution: wooAttribution(o),
   };
 }

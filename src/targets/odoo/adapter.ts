@@ -1,5 +1,12 @@
 import { PermanentError } from '../../core/errors.js';
-import type { Address, Customer, Order, OrderState, StockLevel } from '../../core/model.js';
+import type {
+  Address,
+  Attribution,
+  Customer,
+  Order,
+  OrderState,
+  StockLevel,
+} from '../../core/model.js';
 import type { IdMap } from '../../core/store.js';
 import type { TargetAdapter, UpsertResult } from '../../core/target.js';
 import type { OdooTransport } from './transport.js';
@@ -20,6 +27,18 @@ type Domain = unknown[];
 /** Estados de sale.order que todavía son presupuesto. */
 const DRAFT_STATES = new Set(['draft', 'sent']);
 type Line = [0, 0, Record<string, unknown>];
+
+/** Campo de sale.order ← modelo UTM de Odoo, para cada dato de `Attribution` (ADR-0025). */
+const UTM_FIELDS = {
+  source: { field: 'source_id', model: 'utm.source' },
+  medium: { field: 'medium_id', model: 'utm.medium' },
+  campaign: { field: 'campaign_id', model: 'utm.campaign' },
+} as const satisfies Record<keyof Attribution, { field: string; model: string }>;
+
+/** `=ilike` trata `%` y `_` como comodines: se escapan para buscar el nombre exacto. */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
 
 /** "2026-11-10T12:30:00Z" → "2026-11-10 12:30:00" (formato de Odoo, UTC) */
 export function toOdooDatetime(iso: string | Date): string {
@@ -42,6 +61,7 @@ function firstId(result: number | number[]): number {
 export class OdooAdapter implements TargetAdapter {
   readonly name = TARGET;
   private countryCache = new Map<string, number | false>();
+  private utmCache = new Map<string, number>();
 
   constructor(
     private readonly odoo: OdooTransport,
@@ -71,7 +91,7 @@ export class OdooAdapter implements TargetAdapter {
     if (saleId === null) {
       // 3) Productos por SKU, cliente y dirección: todo validado antes del primer create del pedido.
       // 4) Crear el pedido y guardar el mapeo ANTES de cualquier otro paso.
-      saleId = await this.createOrder(order, ref);
+      saleId = await this.createOrder(order, ref, warnings);
       await this.idMap.set('order', SOURCE, order.externalId, TARGET, { targetId: String(saleId) });
     }
 
@@ -107,7 +127,7 @@ export class OdooAdapter implements TargetAdapter {
     return existing[0].id;
   }
 
-  private async createOrder(order: Order, ref: string): Promise<number> {
+  private async createOrder(order: Order, ref: string, warnings: string[]): Promise<number> {
     // Productos por SKU (referencia interna). Si falta uno, no se crea nada.
     const products = await this.resolveProducts(order);
 
@@ -116,6 +136,9 @@ export class OdooAdapter implements TargetAdapter {
     const shippingId = order.customer.shipping
       ? await this.createDeliveryAddress(partnerId, order.customer.shipping, order.customer)
       : partnerId;
+
+    // Origen de la venta (Seguimiento). No bloquea el pedido.
+    const utm = await this.resolveAttribution(order.attribution, warnings);
 
     // Líneas. Precios SIN IVA: Odoo aplica los impuestos configurados en cada producto.
     const lines: Line[] = order.lines.map((l) => [
@@ -173,6 +196,7 @@ export class OdooAdapter implements TargetAdapter {
           origin: `WooCommerce #${order.number}`,
           date_order: toOdooDatetime(order.createdAt),
           note,
+          ...utm,
           order_line: lines,
         },
       ],
@@ -253,10 +277,12 @@ export class OdooAdapter implements TargetAdapter {
       { fields: ['amount_total'] },
       [saleId],
     );
-    const diff = Math.abs((saved?.amount_total ?? 0) - order.total);
+    // Sin importe no hay nada que comparar (en dry-run, Odoo no ha calculado el pedido).
+    if (typeof saved?.amount_total !== 'number') return;
+    const diff = Math.abs(saved.amount_total - order.total);
     if (diff > 0.01) {
       warnings.push(
-        `Total distinto: Odoo ${saved?.amount_total} vs WooCommerce ${order.total} (dif. ${diff.toFixed(2)}). Revisar impuestos/redondeo.`,
+        `Total distinto: Odoo ${saved.amount_total} vs WooCommerce ${order.total} (dif. ${diff.toFixed(2)}). Revisar impuestos/redondeo.`,
       );
     }
   }
@@ -327,6 +353,53 @@ export class OdooAdapter implements TargetAdapter {
       );
     }
     return map;
+  }
+
+  /**
+   * IDs de utm.source/medium/campaign para el pedido. Busca por nombre sin distinguir
+   * mayúsculas (también entre los archivados) y crea los que falten. Un error permanente
+   * (p. ej. sin permiso sobre UTM) solo se avisa: el origen no justifica perder el pedido.
+   */
+  private async resolveAttribution(
+    attribution: Attribution | undefined,
+    warnings: string[],
+  ): Promise<Record<string, number>> {
+    const vals: Record<string, number> = {};
+    if (!attribution) return vals;
+    for (const key of Object.keys(UTM_FIELDS) as (keyof Attribution)[]) {
+      const name = attribution[key];
+      if (!name) continue;
+      const { field, model } = UTM_FIELDS[key];
+      try {
+        vals[field] = await this.utmId(model, name);
+      } catch (err) {
+        if (!(err instanceof PermanentError)) throw err;
+        warnings.push(`No se pudo asignar ${model} "${name}": ${err.message}`);
+      }
+    }
+    return vals;
+  }
+
+  private async utmId(model: string, name: string): Promise<number> {
+    const cacheKey = `${model}|${name.toLowerCase()}`;
+    const cached = this.utmCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+
+    // active_test: false → reutiliza un medio archivado en vez de crear "google [2]".
+    const [found] = await this.odoo.call<{ id: number }[]>(model, 'search_read', {
+      domain: [['name', '=ilike', escapeLike(name)]],
+      fields: ['id'],
+      limit: 1,
+      context: { active_test: false },
+    });
+    let id = found?.id;
+    if (id === undefined) {
+      // utm.campaign exige también `title` (el nombre visible).
+      const vals = model === 'utm.campaign' ? { name, title: name } : { name };
+      id = firstId(await this.odoo.call<number | number[]>(model, 'create', { vals_list: [vals] }));
+    }
+    this.utmCache.set(cacheKey, id);
+    return id;
   }
 
   private async countryId(code: string): Promise<number | false> {

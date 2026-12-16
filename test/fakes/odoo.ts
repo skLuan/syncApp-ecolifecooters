@@ -16,6 +16,9 @@ export interface FakeSaleOrder {
   amount_total: number;
   /** Pedido bloqueado (o con factura publicada): Odoo no deja cancelarlo. */
   locked?: boolean;
+  source_id?: number;
+  medium_id?: number;
+  campaign_id?: number;
 }
 
 /** Fecha que pone el Odoo falso al confirmar, igual que hace Odoo con `date_order = now()`. */
@@ -38,6 +41,9 @@ export class FakeOdoo implements OdooTransport {
   ]);
   partners: { id: number; email?: string; parent_id?: number; type?: string }[] = [];
   orders = new Map<number, FakeSaleOrder>();
+  /** Registros de utm.source / utm.medium / utm.campaign, por modelo. */
+  utm = new Map<string, { id: number; name: string; title?: string }[]>();
+  private nextUtmId = 700;
   /** amount_total que Odoo "calcula" al crear el pedido. */
   amountTotal = 120.8;
   private nextOrderId = 501;
@@ -101,6 +107,9 @@ export class FakeOdoo implements OdooTransport {
           state: 'draft',
           date_order: String(vals.date_order),
           amount_total: this.amountTotal,
+          source_id: vals.source_id as number | undefined,
+          medium_id: vals.medium_id as number | undefined,
+          campaign_id: vals.campaign_id as number | undefined,
         });
         return [id];
       }
@@ -166,6 +175,25 @@ export class FakeOdoo implements OdooTransport {
           parent_id: vals.parent_id as number | undefined,
           type: vals.type as string | undefined,
         });
+        return [id];
+      }
+      case 'utm.source.search_read':
+      case 'utm.medium.search_read':
+      case 'utm.campaign.search_read': {
+        // =ilike con comodines escapados: igualdad sin distinguir mayúsculas.
+        const name = String(domain.find((d) => d[0] === 'name')?.[2] ?? '').replace(/\\(.)/g, '$1');
+        const model = key.replace('.search_read', '');
+        return (this.utm.get(model) ?? [])
+          .filter((r) => r.name.toLowerCase() === name.toLowerCase())
+          .map((r) => ({ id: r.id }));
+      }
+      case 'utm.source.create':
+      case 'utm.medium.create':
+      case 'utm.campaign.create': {
+        const vals = (params.vals_list as { name: string; title?: string }[])[0];
+        const model = key.replace('.create', '');
+        const id = this.nextUtmId++;
+        this.utm.set(model, [...(this.utm.get(model) ?? []), { id, ...vals } as never]);
         return [id];
       }
       default:

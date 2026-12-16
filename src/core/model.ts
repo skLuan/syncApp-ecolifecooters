@@ -62,6 +62,18 @@ export interface Payment {
  */
 export type OrderState = 'confirmed' | 'cancelled';
 
+/**
+ * Origen de la venta (ADR-0025), ya normalizado por la fuente: minúsculas, sin espacios
+ * sobrantes y con longitud limitada. Cada campo puede faltar.
+ */
+export interface Attribution {
+  /** Quién trajo la visita: "google", "chatgpt.com"… */
+  source?: string;
+  /** Tipo de tráfico: "organic", "cpc", "referral", "direct"… */
+  medium?: string;
+  campaign?: string;
+}
+
 export interface Order {
   source: 'woocommerce';
   externalId: string;
@@ -82,6 +94,8 @@ export interface Order {
   totalTax: number;
   total: number;
   customerNote?: string;
+  /** Ausente si la fuente no sabe de dónde vino el pedido. */
+  attribution?: Attribution;
 }
 
 export interface StockLevel {

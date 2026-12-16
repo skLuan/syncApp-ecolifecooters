@@ -9,6 +9,7 @@ import { createPool, pingDb } from './db/pool.js';
 import type { AppServices } from './http/services.js';
 import { runStockSyncSafe } from './jobs/stock-sync.js';
 import { WooClient } from './sources/woo/client.js';
+import { DryRunWooClient, ReadOnlyStateStore } from './sources/woo/dry-run.js';
 import { wooOrderToOrder } from './sources/woo/mapper.js';
 import { createTarget } from './targets/index.js';
 
@@ -17,16 +18,22 @@ const pkg = createRequire(import.meta.url)('../package.json') as { version: stri
 /** Arma todas las piezas reales a partir de la configuración. */
 export function createServices(config: Config, log: FastifyBaseLogger) {
   const db = createPool(config);
-  const queue = new MysqlJobQueue(db);
+  const dryRun = config.SYNC_DRY_RUN;
+  const queue = new MysqlJobQueue(db, { dryRun });
   const idMap = new MysqlIdMap(db);
   const syncLog = new MysqlSyncLog(db);
-  const state = new MysqlStateStore(db);
+  // En dry-run (ADR-0027) el cursor de stock no avanza y WooCommerce no se toca.
+  const state = dryRun ? new ReadOnlyStateStore(new MysqlStateStore(db)) : new MysqlStateStore(db);
   const target = createTarget(config, idMap);
-  const woo = new WooClient({
+  const wooOptions = {
     baseUrl: config.WOO_URL,
     consumerKey: config.WOO_CONSUMER_KEY,
     consumerSecret: config.WOO_CONSUMER_SECRET,
-  });
+  };
+  const woo = dryRun ? new DryRunWooClient(wooOptions, syncLog) : new WooClient(wooOptions);
+  if (dryRun) {
+    log.warn('SYNC_DRY_RUN=true: modo pruebas, no se escribe nada en Odoo ni en WooCommerce');
+  }
 
   const processor = new JobProcessor({
     queue,
@@ -62,6 +69,7 @@ export function createServices(config: Config, log: FastifyBaseLogger) {
       syncStatuses: config.SYNC_ORDER_STATUSES,
       version: pkg.version,
       targetName: target.name,
+      dryRun,
     },
     queue,
     processor,

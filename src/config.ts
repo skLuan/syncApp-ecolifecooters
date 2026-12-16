@@ -68,6 +68,8 @@ const EnvSchema = z.object({
   WOO_LEGACY_VAT_EXEMPT_SKUS: csv,
 
   TARGET: z.enum(['odoo']).default('odoo'),
+  /** ADR-0027: lee de Odoo y WooCommerce pero no escribe en ninguno; los jobs acaban en dry_run. */
+  SYNC_DRY_RUN: bool,
 
   ODOO_URL: z.url(),
   ODOO_DB: z.string(),
