@@ -58,6 +58,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # El SSH de Hostinger no tiene npm en el PATH (sesión no interactiva): las dependencias
+      # de producción se instalan aquí (Linux x64, igual que el servidor) y se suben ya hechas.
+      # Ninguna dependencia es nativa, así que no hay que compilar nada en el servidor.
+      - name: Dejar solo dependencias de producción
+        run: npm prune --omit=dev
 
       - name: Preparar SSH
         env:
@@ -77,13 +82,13 @@ jobs:
           SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
           APP_DIR: ${{ secrets.HOSTINGER_APP_DIR }}
         run: |
-          # Solo lo necesario para ejecutar: no se sube ni .env ni node_modules.
+          # Solo lo necesario para ejecutar; nunca el .env.
           rsync -az --delete \
             -e "ssh -i ~/.ssh/id_deploy -p $SSH_PORT" \
-            dist migrations package.json package-lock.json \
+            dist migrations node_modules package.json package-lock.json \
             "$SSH_USER@$SSH_HOST:$APP_DIR/"
 
-      - name: Instalar dependencias y reiniciar
+      - name: Reiniciar
         env:
           SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
           SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
@@ -91,7 +96,7 @@ jobs:
           APP_DIR: ${{ secrets.HOSTINGER_APP_DIR }}
         run: |
           ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
-            "cd '$APP_DIR' && npm ci --omit=dev && mkdir -p tmp && touch tmp/restart.txt"
+            "cd '$APP_DIR' && mkdir -p tmp && touch tmp/restart.txt && { echo \"node en PATH: \$(command -v node || echo ninguno)\"; ls -d /opt/alt/alt-nodejs*/root/usr/bin 2>/dev/null || true; }"
 
       - name: Comprobar /health
         env:

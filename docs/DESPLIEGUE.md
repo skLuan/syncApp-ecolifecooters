@@ -44,7 +44,7 @@ Orden recomendado: **Odoo → Hostinger → WooCommerce → prueba**. Cada paso 
 
 ### Despliegue por GitHub Actions
 
-El flujo `.github/workflows/ci-deploy.yml` ejecuta typecheck, lint, tests unitarios y de integración (MariaDB 10.11) en cada push y pull request. En `main`, si todo pasa, compila y sube `dist/`, `migrations/` y los `package*.json` por SSH/rsync, ejecuta `npm ci --omit=dev`, reinicia con `tmp/restart.txt` y comprueba `/health`.
+El flujo `.github/workflows/ci-deploy.yml` ejecuta typecheck, lint, tests unitarios y de integración (MariaDB 10.11) en cada push y pull request. En `main`, si todo pasa, compila y instala solo las dependencias de producción en el runner (`npm prune --omit=dev`), sube `dist/`, `migrations/`, `node_modules/` y los `package*.json` por SSH/rsync, reinicia con `tmp/restart.txt` y comprueba `/health`.
 
 Secretos del repositorio (Settings → Secrets and variables → Actions):
 
@@ -55,7 +55,7 @@ Secretos del repositorio (Settings → Secrets and variables → Actions):
 | `HOSTINGER_APP_DIR` | carpeta de la Node app en el servidor |
 | `HEALTH_URL` | `https://sync.ecolifescooters.com/health` |
 
-Las variables de entorno de la app siguen en hPanel; el flujo nunca las toca.
+Las variables de entorno de la app siguen en hPanel; el flujo nunca las toca. `node_modules` se sube ya instalado porque en el SSH de Hostinger `npm` no está en el PATH (`bash: npm: command not found`, 2026-12-16); ninguna dependencia es nativa.
 
 ### Cron en hPanel
 

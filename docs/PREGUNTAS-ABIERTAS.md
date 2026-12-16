@@ -27,7 +27,7 @@ Entrar como presupuesto **no protege la contabilidad**, porque confirmar un pedi
 
 ### 1. ¿Quién emite la factura legal: WooCommerce u Odoo?
 
-*Sin responder. Antes H15 / pregunta 8.*
+*Sin responder (2026-12-16: esperando respuesta). Antes H15 / pregunta 8.*
 
 - El plugin PDF de WooCommerce ya numera facturas en los pedidos *Completado*.
 - En España las facturas de una serie deben ser **correlativas y sin huecos**. Odoo asigna el número al **validar** la factura, no al crearla, y no permite saltar números. Por eso no se puede usar el número del pedido web como número de factura: va en la referencia.
@@ -41,7 +41,7 @@ Opciones:
 
 ### 2. Las facturas manuales de prueba
 
-*Pendiente (2026-12-16).*
+✅ **Resuelta (2026-12-16): se eliminaron al terminar las pruebas.** Todo lo que se cree a mano durante las pruebas se elimina después.
 
 - Se crearon a mano tres facturas de pedidos de octubre (PW/56785, PW/56796, PW/56797) en el diario *Página web*.
 - La app busca duplicados entre los **pedidos de venta**, no entre las facturas. Si luego se cargan esos pedidos con la app, entrarán otra vez como pedidos de venta, y al facturarlos habría dos facturas.
@@ -49,7 +49,14 @@ Opciones:
 
 ### 3. IVA de los pedidos antiguos (D12 frente a D13)
 
-*Pendiente del visto bueno formal de contabilidad.*
+*Respuesta parcial (2026-12-16). Pendiente de confirmar el flujo de la web.*
+
+El cliente prefiere "dejar D12" y describe este flujo: WooCommerce con precios **IVA incluido** y Odoo **sin IVA en el precio**, recalculando el 21 %, como hace hoy. Ojo: ese flujo es el de D13/D8, no el de D12 (D12 eran productos de Odoo sin impuesto). Con ese flujo:
+
+- Pedidos **desde el 3 de diciembre de 2026**: WooCommerce ya desglosa el IVA (`total_tax > 0`) y el total de cada línea es la base. Entran bien sin parche.
+- Pedidos **anteriores** (último sin impuestos: 57330, 30 de noviembre): el total incluye IVA pero no viene desglosado. **El parche (÷ 1,21) sí hace falta**. Sin él, Odoo les suma otro 21 %.
+
+Para probarlo: `WOO_VAT_INCLUDED_UNTIL=2026-12-03T00:00:00Z` y `WOO_LEGACY_VAT_EXEMPT_SKUS=ECO-W53063`. Las diferencias de 1–6 € de las pruebas manuales no venían del IVA, sino del precio de oferta de cada momento (ver la pregunta 10).
 
 - Situación en `main`:
   - Odoo tiene el 21 % **no incluido** en los productos.
@@ -60,8 +67,7 @@ Opciones:
 
 ### 4. ¿Desde cuándo se cargan pedidos?
 
-- Respondido el 2026-12-01: noviembre de 2026 entero como base.
-- En diciembre se están cargando a mano pedidos de **octubre**. ¿Se amplía la carga a octubre? ¿Desde qué fecha exacta?
+✅ **Resuelta (2026-12-16): desde el 1 de noviembre de 2026.** Octubre se usó para pruebas manuales, sin tocar noviembre. Se puede cargar también octubre si la carga funciona bien. Todo lo pasado entra de momento **como pruebas**, con datos reales, para calibrar el sistema.
 
 ---
 
@@ -69,11 +75,17 @@ Opciones:
 
 ### 5. Reembolsos (`refunded`)
 
-¿Se cancela el pedido en Odoo, o contabilidad hace una factura rectificativa a mano? Depende de la pregunta 1. Propuesta para la v1: no tocar Odoo y dejar aviso en `sync_log`. *Sin responder.*
+¿Se cancela el pedido en Odoo, o contabilidad hace una factura rectificativa a mano? Depende de la pregunta 1. Propuesta para la v1: no tocar Odoo y dejar aviso en `sync_log`. *Esperando respuesta (2026-12-16).*
 
 ### 6. Filtrar por pasarela
 
-Hoy la pasarela (Stripe, ViaBill, PayPal) va en la nota del pedido. ¿Contabilidad necesita filtrar o agrupar por pasarela para conciliar? Si sí, propuesta: etiquetas del pedido (`tag_ids`). *Sin responder.*
+Hoy la pasarela (Stripe, ViaBill, PayPal) va en la nota del pedido. ¿Contabilidad necesita filtrar o agrupar por pasarela para conciliar? Si sí, propuesta: etiquetas del pedido (`tag_ids`). *Esperando respuesta (2026-12-16).*
+
+**Duda del equipo (2026-12-16):** ¿conectar Stripe a Odoo permite verificar esos pagos automáticamente? En principio no:
+
+- El *proveedor de pago* Stripe de Odoo sirve para cobros que inicia Odoo (tienda o portal de facturas), no para cobros hechos en WooCommerce.
+- Para conciliar lo cobrado en la web, lo habitual es la **sincronización bancaria** de Odoo: Stripe ingresa liquidaciones agrupadas y ya sin comisiones, que se concilian con las facturas.
+- Hay que confirmarlo con contabilidad o con el partner de Odoo. Depende de la pregunta 1.
 
 ### 7. Pedidos *En espera* (transferencia) y *Pendiente* (Klarna)
 
@@ -85,14 +97,19 @@ Hoy la pasarela (Stripe, ViaBill, PayPal) va en la nota del pedido. ¿Contabilid
 
 Respondido el 2026-12-01: no entran en Odoo. El cliente quiere un **informe** de por qué fallan (`viabill_status`). Pendiente para después de la salida a producción.
 
+**Duda del equipo (2026-12-16):** ¿hace falta entrar en ViaBill para saber qué pasó? Para el informe básico, no: cada pedido ya trae `viabill_status` (`cancelled`, `rejected`, `pending`), y eso sale por la API de WooCommerce. El motivo concreto de un rechazo (scoring de crédito) solo lo tiene ViaBill, y es posible que no lo comparta por privacidad del cliente. El portal de comercio serviría para ver patrones o tasas de aprobación.
+
 ### 9. Datos de catálogo
 
 *Ver JOURNAL 2026-12-04.*
 
 - **Matrícula DGT** (ECO-W53063): está exenta en la web, pero lleva el 21 % en Odoo (H17). ¿Se le quita el impuesto en Odoo?
-- **Batería 12V** (57338): faltan los SKU de sus 6 variaciones.
-- Producto **56830** (*Smartgyro Rockway GT 2026*): ya no existe y aparece en 4 pedidos cancelados. ¿Se crea con SKU o no se cargan esos pedidos?
-- **`CARGO`**: no existe en Odoo. ¿Se crea, o se confirma que la web nunca cobra cargos extra?
+- ✅ **Batería 12V** (57338): sus 6 variaciones ya tienen SKU y existen en Odoo (auditoría del 2026-12-16).
+- Producto **56830** (*Smartgyro Rockway GT 2026*): en la web está en la papelera, con SKU `ECO-W56830`, pero **no existe en Odoo**. Sus 4 pedidos (56835, 56836, 56837 y 56841, todos cancelados) irían a `dead`. Hay que crear `ECO-W56830` en Odoo (activo; la app no busca productos archivados) o no cargar esos pedidos.
+- ✅ **`CARGO`**: ya existe en Odoo (servicio *Cargos adicionales*).
+- **Matrícula DGT**: sigue con el 21 % en Odoo (H17, auditoría del 2026-12-16).
+- Nuevo: las 6 variaciones de **Batería 24V** (57345, en borrador en la web) no existen en Odoo. Hay que crearlas antes de publicarlas.
+- Con la auditoría del 2026-12-16, **0 de 1051 productos publicados irían a `dead`**.
 
 ### 10. Precio del catálogo en pedidos manuales
 
