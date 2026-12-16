@@ -58,7 +58,7 @@ WHERE entity_key = 'order:<id>' ORDER BY id;
 
 ## Total distinto entre Odoo y WooCommerce
 
-Aparece como `warn` en `sync_log` (`Total distinto: Odoo X vs WooCommerce Y`). El pedido **sí se creó**. Revisa los impuestos del producto en Odoo: según [D12](DECISIONES.md#d12) no deben tener impuesto de venta. Después, corrige el pedido en Odoo a mano. Si se repite, ver la nota de impuestos en [DESPLIEGUE.md](DESPLIEGUE.md#1-preparar-odoo-subtareas-1-y-2).
+Aparece como `warn` en `sync_log` (`Total distinto: Odoo X vs WooCommerce Y`). El pedido **sí se creó**. Revisa los impuestos del producto en Odoo: según [D12](adr/0012-odoo-sin-iva-precio-cobrado.md) no deben tener impuesto de venta. Después, corrige el pedido en Odoo a mano. Si se repite, ver la nota de impuestos en [DESPLIEGUE.md](DESPLIEGUE.md#1-preparar-odoo-subtareas-1-y-2).
 
 ## Pedido cancelado en Odoo que WooCommerce da por pagado
 

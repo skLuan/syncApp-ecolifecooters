@@ -4,7 +4,7 @@
 
 ecolifescooters.com vende en España con **WooCommerce** (WordPress + Elementor Pro + tema Bridge), cobra con **Stripe** y **ViaBill**, y el cliente quiere pasar más adelante a una pasarela de **BBVA**. El cliente compró **Odoo Online (SaaS), plan Custom** y quiere gestionar inventario, ventas y contabilidad desde Odoo.
 
-La tienda se queda en WooCommerce (ver [DECISIONES.md](DECISIONES.md#d2)), así que hace falta llevar los pedidos a Odoo sin carga manual.
+La tienda se queda en WooCommerce (ver [DECISIONES.md](adr/0002-woocommerce-tienda-odoo-backoffice.md)), así que hace falta llevar los pedidos a Odoo sin carga manual.
 
 | Objetivo | Medida |
 |---|---|
@@ -22,7 +22,7 @@ La tienda se queda en WooCommerce (ver [DECISIONES.md](DECISIONES.md#d2)), así 
 
 ### Pedido nuevo (camino normal)
 
-Se sincronizan los pedidos pagados **y los cancelados** ([D11](DECISIONES.md#d11)). El cancelado sigue el mismo camino, pero en el paso 6 se cancela en lugar de confirmarse.
+Se sincronizan los pedidos pagados **y los cancelados** ([D11](adr/0011-pedidos-confirmados-y-cancelados.md)). El cancelado sigue el mismo camino, pero en el paso 6 se cancela en lugar de confirmarse.
 
 ```
 1. Cliente paga en la web (o el pedido se cancela, p. ej. ViaBill rechaza la financiación)
@@ -120,7 +120,7 @@ El adaptador siempre llama `call(modelo, método, params, ids?)` y no sabe cuál
 
 El mapeo se guarda **inmediatamente** después de crear el pedido, antes de confirmarlo o leer el total.
 
-### Estados ([D11](DECISIONES.md#d11))
+### Estados ([D11](adr/0011-pedidos-confirmados-y-cancelados.md))
 
 El mapper traduce el estado de WooCommerce a un estado común; el adaptador solo conoce el común.
 
@@ -168,7 +168,7 @@ MariaDB en Hostinger (MySQL 8 también sirve). Todas las fechas en UTC: el pool 
 | `billing.*`, NIF (meta `_billing_nif`, `billing_nif`, `_billing_vat`, `billing_vat`) | Nombre, empresa, teléfono, `vat`, dirección, país. **Solo al crear**: nunca se sobrescriben datos editados en Odoo |
 | `shipping.*` (si difiere de facturación) | Contacto hijo `type = delivery`; se reutiliza si ya existe con la misma calle y CP |
 | `line_items[].sku` | `product_id` por **Referencia interna** (`default_code`) |
-| `line_items[].total / quantity` | `price_unit` = base imponible, con cupones aplicados; Odoo suma el impuesto del producto, 21 % no incluido ([D8](DECISIONES.md#d8)). Pedidos creados antes de `WOO_VAT_INCLUDED_UNTIL` y sin impuestos: el total llevaba el IVA dentro y se envía `total / (1 + WOO_LEGACY_VAT_RATE)` ([D13](DECISIONES.md#d13)). Igual para envío y cargos |
+| `line_items[].total / quantity` | `price_unit` = base imponible, con cupones aplicados; Odoo suma el impuesto del producto, 21 % no incluido ([D8](adr/0008-precios-sin-iva-odoo-aplica-impuestos.md)). Pedidos creados antes de `WOO_VAT_INCLUDED_UNTIL` y sin impuestos: el total llevaba el IVA dentro y se envía `total / (1 + WOO_LEGACY_VAT_RATE)` ([D13](adr/0013-base-sin-iva-pedidos-antiguos.md)). Igual para envío y cargos |
 | `shipping_lines` | Línea con el producto `ENVIO` (`ODOO_SHIPPING_PRODUCT_SKU`) |
 | `fee_lines` | Línea con el producto `CARGO` (`ODOO_FEE_PRODUCT_SKU`) |
 | Pasarela, transacción, cupones, nota del cliente | Campo `note`, para la conciliación |

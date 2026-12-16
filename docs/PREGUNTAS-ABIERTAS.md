@@ -1,6 +1,6 @@
 # Preguntas abiertas
 
-Preguntas para el cliente y su contabilidad que condicionan la integración. **Cuando se responda una, anota la fecha y la respuesta aquí** y, si es una decisión de diseño, añádela a [DECISIONES.md](DECISIONES.md). Las preguntas de los tests están en [PLAN-PRUEBAS.md §9](PLAN-PRUEBAS.md#9-preguntas-abiertas); esta lista las agrupa y añade las que surgieron después (diciembre de 2026, pruebas manuales en Odoo).
+Preguntas para el cliente y su contabilidad que condicionan la integración. **Cuando se responda una, anota la fecha y la respuesta aquí** y, si es una decisión de diseño, añádela a [DECISIONES.md](adr/README.md). Las preguntas de los tests están en [PLAN-PRUEBAS.md §9](PLAN-PRUEBAS.md#9-preguntas-abiertas); esta lista las agrupa y añade las que surgieron después (diciembre de 2026, pruebas manuales en Odoo).
 
 ## Cómo encaja hoy cada pieza (para responder con contexto)
 
@@ -12,12 +12,12 @@ En Odoo hay tres pasos distintos, y **solo el último toca la contabilidad**:
 | Pedido de venta confirmado (`sale`) | Venta cerrada; genera la entrega | **No** | Sí |
 | Factura validada | Documento fiscal, con número correlativo | **Sí** | — |
 
-Lo que hace hoy la app ([D11](DECISIONES.md#d11)):
+Lo que hace hoy la app ([D11](adr/0011-pedidos-confirmados-y-cancelados.md)):
 
 - Pedido web *Procesando* o *Completado* → **pedido de venta confirmado**.
 - Pedido web *Cancelado* (casi todos de ViaBill) → **pedido de venta cancelado**, sin factura.
 - *Fallido*, *Pendiente* o *En espera* → no se sube.
-- **La app no crea facturas** ([D10](DECISIONES.md#d10)). La referencia del pedido (`WEB-<nº>`) va en `client_order_ref` y pasa a la factura cuando contabilidad factura desde el pedido.
+- **La app no crea facturas** ([D10](adr/0010-alcance-v1.md)). La referencia del pedido (`WEB-<nº>`) va en `client_order_ref` y pasa a la factura cuando contabilidad factura desde el pedido.
 
 Entrar como presupuesto **no protege la contabilidad**, porque confirmar un pedido tampoco crea asientos. Lo que sí haría es dejar de reservar stock, que es lo que usa la sincronización de stock (`free_qty`). Por eso la propuesta es mantener D11: confirmado para lo cobrado, cancelado para lo cancelado, y que la factura sea un paso aparte (pregunta 1).
 
@@ -26,6 +26,8 @@ Entrar como presupuesto **no protege la contabilidad**, porque confirmar un pedi
 ## Bloqueantes para salir a producción
 
 ### 1. ¿Quién emite la factura legal: WooCommerce u Odoo?
+
+ADR: [ADR-0015](adr/0015-factura-legal.md).
 
 *Sin responder (2026-12-16: esperando respuesta). Antes H15 / pregunta 8.*
 
@@ -41,15 +43,21 @@ Opciones:
 
 ### 2. Las facturas manuales de prueba
 
+ADR: [ADR-0016](adr/0016-carga-historica.md).
+
 ✅ **Resuelta (2026-12-16): se eliminaron al terminar las pruebas.** Todo lo que se cree a mano durante las pruebas se elimina después.
 
 - Se crearon a mano tres facturas de pedidos de octubre (PW/56785, PW/56796, PW/56797) en el diario *Página web*.
 - La app busca duplicados entre los **pedidos de venta**, no entre las facturas. Si luego se cargan esos pedidos con la app, entrarán otra vez como pedidos de venta, y al facturarlos habría dos facturas.
 - ¿Se dejan en borrador y se borran al terminar las pruebas, o se excluyen esos pedidos de la carga?
 
-### 3. IVA de los pedidos antiguos (D12 frente a D13)
+### 3. IVA: precios sin IVA en Odoo y pedidos antiguos
 
-*Respuesta parcial (2026-12-16). Pendiente de confirmar el flujo de la web.*
+ADR: [ADR-0008](adr/0008-precios-sin-iva-odoo-aplica-impuestos.md), [ADR-0013](adr/0013-base-sin-iva-pedidos-antiguos.md).
+
+✅ **Conclusión (2026-12-16):** los precios de WooCommerce llevan IVA incluido por necesidad, y el cliente quiere ver el IVA en Odoo (que también recoge los demás puntos de venta). Así que en Odoo los precios van **sin IVA** y el 21 % *no incluido*, como ahora (ADR-0008), y el parche ÷ 1,21 es necesario para los pedidos anteriores al 3 de diciembre (ADR-0013, aceptado). D12 sigue reemplazada.
+
+*Historial:*
 
 El cliente prefiere "dejar D12" y describe este flujo: WooCommerce con precios **IVA incluido** y Odoo **sin IVA en el precio**, recalculando el 21 %, como hace hoy. Ojo: ese flujo es el de D13/D8, no el de D12 (D12 eran productos de Odoo sin impuesto). Con ese flujo:
 
@@ -61,11 +69,13 @@ Para probarlo: `WOO_VAT_INCLUDED_UNTIL=2026-12-03T00:00:00Z` y `WOO_LEGACY_VAT_E
 - Situación en `main`:
   - Odoo tiene el 21 % **no incluido** en los productos.
   - WooCommerce calcula el IVA desde el pedido 57352 (3 de diciembre de 2026).
-  - [D13](DECISIONES.md#d13) está implementado y apagado. Se enciende con `WOO_VAT_INCLUDED_UNTIL=2026-12-03T00:00:00Z`.
+  - [D13](adr/0013-base-sin-iva-pedidos-antiguos.md) está implementado y apagado. Se enciende con `WOO_VAT_INCLUDED_UNTIL=2026-12-03T00:00:00Z`.
 - Con D13 encendido, un pedido antiguo entra con base = cobrado ÷ 1,21, y el total cuadra al céntimo (comprobado a mano con 28,99 € y 788,99 €).
 - ¿Contabilidad confirma D13? ¿Queda alguna configuración de Odoo en la que los productos vayan sin impuesto (D12)?
 
 ### 4. ¿Desde cuándo se cargan pedidos?
+
+ADR: [ADR-0016](adr/0016-carga-historica.md).
 
 ✅ **Resuelta (2026-12-16): desde el 1 de noviembre de 2026.** Octubre se usó para pruebas manuales, sin tocar noviembre. Se puede cargar también octubre si la carga funciona bien. Todo lo pasado entra de momento **como pruebas**, con datos reales, para calibrar el sistema.
 
@@ -75,9 +85,13 @@ Para probarlo: `WOO_VAT_INCLUDED_UNTIL=2026-12-03T00:00:00Z` y `WOO_LEGACY_VAT_E
 
 ### 5. Reembolsos (`refunded`)
 
+ADR: [ADR-0017](adr/0017-reembolsos.md).
+
 ¿Se cancela el pedido en Odoo, o contabilidad hace una factura rectificativa a mano? Depende de la pregunta 1. Propuesta para la v1: no tocar Odoo y dejar aviso en `sync_log`. *Esperando respuesta (2026-12-16).*
 
 ### 6. Filtrar por pasarela
+
+ADR: [ADR-0018](adr/0018-conciliacion-y-pasarela.md).
 
 Hoy la pasarela (Stripe, ViaBill, PayPal) va en la nota del pedido. ¿Contabilidad necesita filtrar o agrupar por pasarela para conciliar? Si sí, propuesta: etiquetas del pedido (`tag_ids`). *Esperando respuesta (2026-12-16).*
 
@@ -89,17 +103,23 @@ Hoy la pasarela (Stripe, ViaBill, PayPal) va en la nota del pedido. ¿Contabilid
 
 ### 7. Pedidos *En espera* (transferencia) y *Pendiente* (Klarna)
 
+ADR: [ADR-0011](adr/0011-pedidos-confirmados-y-cancelados.md).
+
 - Hoy no se sincronizan: la app solo admite `processing`, `completed` y `cancelled`.
 - Una transferencia pasa a *Procesando* cuando la tienda confirma el pago, y en ese momento entra sola.
 - ¿Hace falta algo más, como verlos en Odoo antes de cobrarlos?
 
 ### 8. Pedidos *Fallido*
 
+ADR: [ADR-0022](adr/0022-informe-pedidos-fallidos.md).
+
 Respondido el 2026-12-01: no entran en Odoo. El cliente quiere un **informe** de por qué fallan (`viabill_status`). Pendiente para después de la salida a producción.
 
 **Duda del equipo (2026-12-16):** ¿hace falta entrar en ViaBill para saber qué pasó? Para el informe básico, no: cada pedido ya trae `viabill_status` (`cancelled`, `rejected`, `pending`), y eso sale por la API de WooCommerce. El motivo concreto de un rechazo (scoring de crédito) solo lo tiene ViaBill, y es posible que no lo comparta por privacidad del cliente. El portal de comercio serviría para ver patrones o tasas de aprobación.
 
 ### 9. Datos de catálogo
+
+ADR: [ADR-0019](adr/0019-catalogo-y-productos-exentos.md).
 
 *Ver JOURNAL 2026-12-04.*
 
@@ -112,5 +132,7 @@ Respondido el 2026-12-01: no entran en Odoo. El cliente quiere un **informe** de
 - Con la auditoría del 2026-12-16, **0 de 1051 productos publicados irían a `dead`**.
 
 ### 10. Precio del catálogo en pedidos manuales
+
+ADR: [ADR-0016](adr/0016-carga-historica.md).
 
 No es una pregunta, sino un aviso para quien cargue pedidos a mano. Al elegir un producto, Odoo pone el precio **actual** de la tarifa, no el que pagó el cliente: las ofertas cambian. Hay que sustituirlo por lo cobrado (÷ 1,21 si el pedido es anterior al 3 de diciembre). La app ya envía siempre lo cobrado.

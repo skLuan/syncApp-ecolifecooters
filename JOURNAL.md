@@ -236,3 +236,29 @@ Las decisiones de diseño con más contexto están en [docs/DECISIONES.md](docs/
 3. Fase 5: test de contrato contra Odoo en modo seguro (`action_cancel`, `date_order`), con el visto bueno de contabilidad.
 4. Cargar las ventas acumuladas de la web (pendiente en Notion) cuando el despliegue esté verificado.
 5. Activar `WOO_VAT_INCLUDED_UNTIL` solo si se confirma D13.
+
+## 2026-12-16 — Plan en ADRs, conclusión del IVA y arreglo del despliegue
+
+**Hecho:**
+- **ADRs:** las decisiones pasan a `docs/adr/`, un archivo por decisión y con sección de **alcance** (dentro / fuera / pendiente).
+  - D1–D13 → ADR-0001…0013, con el texto original.
+  - Nuevos 0014–0022: despliegue, factura legal, carga histórica, reembolsos, conciliación, catálogo, stock, alertas e informe de fallidos.
+  - `docs/DECISIONES.md` queda como índice de anclajes (`#d1`…`#d13`) para no romper enlaces antiguos.
+  - Espejo en Notion: base de datos *ADRs* en la tarea de la integración.
+- **IVA cerrado:** los precios de WooCommerce llevan IVA incluido por necesidad (el desglose no funcionaba), y el cliente quiere ver el IVA en Odoo, que recoge todos los puntos de venta. Odoo se queda con los precios sin IVA y el 21 % no incluido (ADR-0008), y el parche ÷ 1,21 para los pedidos anteriores al 3 de diciembre (ADR-0013) pasa a **aceptado**.
+- **Deploy por Actions (ADR-0014):** el primer run falló con `bash: npm: command not found` en el SSH de Hostinger. Ahora `node_modules` se instala en el runner y se sube con rsync.
+- **Respuestas del cliente** anotadas en `docs/PREGUNTAS-ABIERTAS.md`:
+  - las facturas manuales de prueba se borraron;
+  - la carga va desde el 1 de noviembre, como calibración.
+- **Auditoría de SKU:** Batería 12V y `CARGO` resueltos.
+
+**Aprendido:**
+- Odoo numera la factura al validarla y exige series correlativas: el número del pedido web no puede ser el número de factura.
+- En pedidos manuales, Odoo pone el precio de tarifa **actual**. Las diferencias de 1–6 € frente a la web eran ofertas distintas, no IVA.
+- El 56830 sigue sin producto en Odoo: está en la papelera de la web con SKU `ECO-W56830`.
+
+**Siguiente:**
+- Probar el deploy nuevo y confirmar el reinicio con `tmp/restart.txt`.
+- Cargar en hPanel `WOO_VAT_INCLUDED_UNTIL` y `WOO_LEGACY_VAT_EXEMPT_SKUS`.
+- Respuesta sobre la factura legal (ADR-0015, bloqueante).
+- Matrícula DGT y 56830 (ADR-0019).

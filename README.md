@@ -77,7 +77,8 @@ Hostinger detiene la app tras un rato sin tráfico, así que **no hay procesos e
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Componentes, flujo de datos, base de datos, mapeo WooCommerce → Odoo, cómo añadir un destino |
 | [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) | Requisitos en Odoo, despliegue en Hostinger, cron, webhooks, variables de entorno |
 | [docs/OPERACION.md](docs/OPERACION.md) | Runbook: pedidos que no entran, apagar la sincronización, guardia de Black Friday |
-| [docs/DECISIONES.md](docs/DECISIONES.md) | Por qué se hizo así (y qué se descartó) |
+| [docs/adr/](docs/adr/README.md) | Decisiones (ADR) con su alcance: por qué se hizo así y qué se descartó |
+| [docs/PREGUNTAS-ABIERTAS.md](docs/PREGUNTAS-ABIERTAS.md) | Preguntas pendientes para el cliente y contabilidad |
 | [JOURNAL.md](JOURNAL.md) | Bitácora: qué se intentó y qué se hizo, por fecha |
 | [CLAUDE.md](CLAUDE.md) | Instrucciones para trabajar en el repo con Claude Code |
 

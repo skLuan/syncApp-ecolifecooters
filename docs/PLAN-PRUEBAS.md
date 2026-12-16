@@ -4,13 +4,13 @@ Estado: **2026-12-04 — fases 0 a 4 hechas; fase 5 (solo lecturas) hecha**: 91 
 
 ## 1. Qué cambió
 
-Decisiones del cliente (ver [D11](DECISIONES.md#d11)):
+Decisiones del cliente (ver [D11](adr/0011-pedidos-confirmados-y-cancelados.md)):
 
 1. **La prioridad es Odoo con el módulo de Contabilidad.** Lo que importa es que cada pedido esté en Odoo, con su estado y su importe correctos.
 2. **Los pedidos entran en Odoo como pedido de venta confirmado, no como presupuesto** → `ODOO_CONFIRM_ORDERS=true`.
 3. **También se envían los cancelados.** Con ViaBill (financiación a plazos) muchos pedidos pasan de *Pendiente de pago* a *Cancelado* sin pasar nunca por *Procesando*. Ejemplo real: el pedido #57330 (ViaBill: `Cancelled`), y un mismo cliente con tres pedidos cancelados (#57326, #57327, #57328) antes del que se pagó (#57329).
 
-Hasta ahora el diseño solo enviaba pedidos pagados (`processing,completed`) y dejaba las cancelaciones fuera de v1 ([D10](DECISIONES.md#d10)). Por eso, el primer bloque de tests describe el nuevo comportamiento antes de programarlo.
+Hasta ahora el diseño solo enviaba pedidos pagados (`processing,completed`) y dejaba las cancelaciones fuera de v1 ([D10](adr/0010-alcance-v1.md)). Por eso, el primer bloque de tests describe el nuevo comportamiento antes de programarlo.
 
 ## 2. Hallazgos en el código actual
 
@@ -32,7 +32,7 @@ Hallazgos en los **44 pedidos reales de noviembre** (`scripts/woo-orders-report.
 | # | Hallazgo | Impacto | Prioridad |
 |---|---|---|---|
 | H11 | **90 de 92 líneas no tienen SKU** en WooCommerce; los 44 pedidos tienen al menos una línea sin SKU. Solo `ECO-CHALECO-REFLECTANTE` y `SG-K5-PRO-LR-DGT` lo tienen. | **Hoy todos los pedidos irían a `dead`** (`productos sin SKU`). Tampoco funcionaría el stock. | ✅ Resuelto (2026-12-04): el cliente rellenó los SKU. `scripts/sku-audit.ts`: 971/971 artículos con SKU existen activos en Odoo, sin repetidos; quedan 6 variaciones publicadas sin SKU (*Batería 12V*, 57338) y el producto 56830 (*Smartgyro Rockway GT 2026*, ya no existe) en 4 pedidos cancelados de noviembre |
-| H12 | **WooCommerce no calcula IVA**: `total_tax = 0` y sin `tax_lines` en los 44 pedidos, con `prices_include_tax: false`. El total cobrado es la suma de las líneas. Es decir, los precios de la web son finales (IVA incluido de hecho), pero WooCommerce no lo desglosa. | La premisa de [D8](DECISIONES.md#d8) (líneas sin IVA y Odoo suma el impuesto) **no se cumple**: Odoo sumaría un 21 % de más a cada pedido. | ✅ Resuelto por [D13](DECISIONES.md#d13) (2026-12-04): WooCommerce calcula el IVA desde el 03-12 y los pedidos anteriores se convierten a base |
+| H12 | **WooCommerce no calcula IVA**: `total_tax = 0` y sin `tax_lines` en los 44 pedidos, con `prices_include_tax: false`. El total cobrado es la suma de las líneas. Es decir, los precios de la web son finales (IVA incluido de hecho), pero WooCommerce no lo desglosa. | La premisa de [D8](adr/0008-precios-sin-iva-odoo-aplica-impuestos.md) (líneas sin IVA y Odoo suma el impuesto) **no se cumple**: Odoo sumaría un 21 % de más a cada pedido. | ✅ Resuelto por [D13](adr/0013-base-sin-iva-pedidos-antiguos.md) (2026-12-04): WooCommerce calcula el IVA desde el 03-12 y los pedidos anteriores se convierten a base |
 | H13 | Volumen y mezcla: **38 de 44 pedidos son de ViaBill cancelados** (`viabill_status`: 29 `cancelled`, 5 `rejected`, 4 `pending`); 1 fallido de ViaBill (`rejected`); 5 pagados (4 Stripe, 1 PayPal). | Odoo tendrá muchos más cancelados que ventas. `viabill_status` es el dato del "por qué" que pidió el cliente | Información |
 | H14 | **PayPal** (`ppcp-gateway`) es una tercera pasarela, no documentada. 10 pedidos tienen empresa, pero **ninguno tiene NIF** (el checkout no lo pide). Todos los clientes son invitados. | Facturas B2B sin NIF; conciliación de PayPal | P1 |
 | H15 | El plugin **WooCommerce PDF Invoices** numera facturas en WooCommerce (3 pedidos completados). La **instalación en taller** (+9 a +19,99 €) va sumada dentro del precio de la línea (`_ecolife_install_cost`). Hay regalos a 0 € (28 líneas). Stripe y PayPal guardan su comisión en metas (`_stripe_fee`, `_ppcp_paypal_fees`). | Doble numeración de facturas si Odoo también factura; ingresos de servicio mezclados con producto | P1 (contabilidad) |
@@ -229,12 +229,12 @@ Para el cliente o su contabilidad:
 2. **Reembolsos (`refunded`)**: ¿se cancela el pedido en Odoo, o contabilidad hace una factura rectificativa a mano? Propuesta: no tocarlo en v1 y avisar en `sync_log`. *Sin responder.*
 3. **Pedidos acumulados**: ~~¿se cargan?~~ **Respondida: sí, se importa noviembre de 2026 entero como base.** Se hará con `replay-order` en la fase 6, primero contra la base de pruebas de Odoo; los anti-duplicados lo hacen seguro.
 4. **Filtrar por pasarela en Odoo**: hoy la pasarela va en la nota del pedido. ¿Contabilidad necesita filtrar o agrupar por Stripe o ViaBill? Si sí, propuesta: etiquetas del pedido (`tag_ids`). *Sin responder.*
-5. **Facturas**: ¿contabilidad factura desde Odoo a partir de estos pedidos? Sigue fuera de alcance ([D10](DECISIONES.md#d10)), pero condiciona K5.
+5. **Facturas**: ¿contabilidad factura desde Odoo a partir de estos pedidos? Sigue fuera de alcance ([D10](adr/0010-alcance-v1.md)), pero condiciona K5.
 
 **Bloqueantes descubiertas con los datos reales (fase 3):**
 
 6. **SKU (H11).** ✅ *Resuelto (2026-12-04): el cliente migró los SKU; ver `scripts/sku-audit.ts`.* ¿Cómo se identifica cada producto en Odoo? Propuesta: el cliente rellena el SKU en WooCommerce (producto y variación) y la misma **Referencia interna** en Odoo; `scripts/woo-orders-report.ts` lista los productos vendidos sin SKU. Alternativa si no da tiempo: una tabla de correspondencia `product_id/variation_id` de WooCommerce → producto de Odoo, cargada en `id_map`.
-7. ~~**IVA (H12).**~~ **Respondida: Odoo sin IVA ([D12](DECISIONES.md#d12)).** Texto original: ¿Los precios de la web incluyen IVA? Casi seguro que sí (venta a consumidores en España). Si es así, propuesta para contabilidad: en Odoo, impuesto **"21 % incluido en el precio"** en los productos (o forzado por la integración en cada línea), y la integración envía el precio cobrado tal cual. Así `amount_total` coincide al céntimo con lo cobrado. Hace falta reemplazar D8.
+7. ~~**IVA (H12).**~~ **Respondida: Odoo sin IVA ([D12](adr/0012-odoo-sin-iva-precio-cobrado.md)).** Texto original: ¿Los precios de la web incluyen IVA? Casi seguro que sí (venta a consumidores en España). Si es así, propuesta para contabilidad: en Odoo, impuesto **"21 % incluido en el precio"** en los productos (o forzado por la integración en cada línea), y la integración envía el precio cobrado tal cual. Así `amount_total` coincide al céntimo con lo cobrado. Hace falta reemplazar D8.
 8. **Facturas (H15).** ¿Quién emite la factura legal: el plugin PDF de WooCommerce u Odoo? Si es Odoo, conviene desactivar la numeración del plugin para no tener dos series.
 
 **Producción (2026-12-01):** solo hay acceso a la base de **producción** de Odoo; no se puede crear otra. Consecuencias para la fase 5 en §8.

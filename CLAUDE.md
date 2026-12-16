@@ -8,7 +8,7 @@ Instrucciones para trabajar en este repositorio con Claude Code.
 
 Antes de proponer cambios grandes, lee:
 - [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): flujo, componentes, BD y mapeo.
-- [docs/DECISIONES.md](docs/DECISIONES.md): qué se descartó y por qué. **No vuelvas a proponer lo descartado** (plugin de WP, n8n/Make, migrar a Odoo.sh, eCommerce de Odoo) sin un hecho nuevo que cambie el contexto.
+- [docs/adr/](docs/adr/README.md): un ADR por decisión, con su alcance (qué entra, qué queda fuera y qué está pendiente). Ahí también está qué se descartó y por qué. **No vuelvas a proponer lo descartado** (plugin de WP, n8n/Make, migrar a Odoo.sh, eCommerce de Odoo) sin un hecho nuevo que cambie el contexto.
 - [JOURNAL.md](JOURNAL.md): estado actual y próximos pasos.
 
 ## Comandos
@@ -47,7 +47,8 @@ npm run migrate      # migraciones a mano
 ## Documentación: mantenla al día
 
 - **Al terminar una sesión de trabajo, añade una entrada a `JOURNAL.md`** (hecho / intentado o descartado / aprendido / siguiente). Incluye también lo que no funcionó.
-- Nueva decisión de diseño → entrada en `docs/DECISIONES.md`. Si reemplaza otra, marca la vieja como "Reemplazada por Dn".
+- Nueva decisión de diseño → nuevo archivo `docs/adr/NNNN-slug.md` (plantilla en [docs/adr/README.md](docs/adr/README.md)), fila en el índice y en la base de datos *ADRs* de Notion. Si reemplaza otra, marca la vieja como "Reemplazada por ADR-X". `docs/DECISIONES.md` solo guarda anclajes antiguos: no añadas nada ahí.
+- Pregunta para el cliente o contabilidad → [docs/PREGUNTAS-ABIERTAS.md](docs/PREGUNTAS-ABIERTAS.md).
 - Nuevo endpoint → tabla en `README.md`. Nuevo modo de fallo o procedimiento → `docs/OPERACION.md`. Cambio en el mapeo de campos → `docs/ARQUITECTURA.md`.
 
 ## Contexto del negocio
