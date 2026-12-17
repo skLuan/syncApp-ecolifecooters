@@ -32,6 +32,7 @@ export function createTarget(config: Config, idMap: IdMap): TargetAdapter {
         feeProductSku: config.ODOO_FEE_PRODUCT_SKU,
         orderRefPrefix: config.ODOO_ORDER_REF_PREFIX,
         stockLocationId: config.ODOO_STOCK_LOCATION_ID,
+        paymentMethods: config.ODOO_PAYMENT_METHODS,
       });
       return transport instanceof DryRunTransport && ids instanceof DryRunIdMap
         ? new DryRunTarget(adapter, transport, ids)

@@ -111,6 +111,23 @@ Solo existe la base de producción de Odoo. Para ver qué haría la app sin escr
 
 Un error real, como un SKU que falta, termina en `dead` también en dry-run, igual que en producción.
 
+### Scripts locales con `--dry-run` (sin tocar producción)
+
+Los scripts de soporte corren en **`--dry-run` por defecto** (usan `DryRunTransport` / `DryRunIdMap`) y solo escriben en Odoo si se añade `--apply`:
+
+```bash
+# Simular pedidos concretos o un rango de fechas (UTC) contra el Odoo real sin escribir nada
+npx tsx scripts/replay-order.ts --dry-run 57326 57327
+npx tsx scripts/replay-order.ts --dry-run --from 2026-11-01 --to 2026-12-01
+
+# Aplicar de verdad un pedido (crea/concilia en Odoo y guarda _odoo_id en WooCommerce)
+npx tsx scripts/replay-order.ts --apply 57326
+
+# Revisar qué campos vacíos de dirección se completarían en contactos existentes (RGPD: solo IDs y nombres de campo)
+npx tsx scripts/backfill-partner-addresses.ts --dry-run 2026-11-01 2026-12-17
+npx tsx scripts/backfill-partner-addresses.ts --apply 2026-11-01 2026-12-17
+```
+
 ---
 
 ## Apagar la sincronización (vuelta atrás)

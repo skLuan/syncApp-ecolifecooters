@@ -27,17 +27,20 @@ Variable `SYNC_DRY_RUN=true`. El modo se arma en el container y en el registro d
 
 ## Alcance
 
-- **Dentro:** ver el resultado completo de un pedido (cliente, líneas, precios, UTM, transiciones y base imponible) sin crear nada.
+- **Dentro:**
+  - ver el resultado completo de un pedido (cliente, líneas, precios, UTM, método/etiqueta de pago, transiciones y base imponible) sin crear nada;
+  - scripts CLI seguros por defecto en `--dry-run` (exigen `--apply` para escribir): `scripts/replay-order.ts` (usa `DryRunTransport`, `DryRunIdMap` y `DryRunTarget`) y `scripts/backfill-partner-addresses.ts` (usa `DryRunTransport`).
 - **Fuera:**
   - un Odoo de pruebas (no existe);
   - simular los cálculos de Odoo tras una escritura: impuestos, `amount_total`, numeración.
-- **Pendiente:** la opción `--dry-run` en `replay-order` y en los scripts de reparación ([ADR-0026](0026-direcciones-de-contactos.md)). Esos scripts todavía no existen: cuando se escriban, deben usar `DryRunTransport` y `DryRunIdMap`.
+- **Pendiente:** ejecutar `scripts/replay-order.ts --dry-run` con 2–3 pedidos reales de noviembre contra `eco-volt` y revisar las notas con contabilidad.
 
 ## Consecuencias
 
 - El modo se puede activar en producción sin riesgo para Odoo ni para la tienda. Los errores reales, como un SKU que falta, siguen terminando en `dead`.
 - Las lecturas sí se hacen, así que el dry-run gasta peticiones de la API como el modo real.
-- Tests: `test/dry-run.test.ts` y la cola en `test/integration/queue.int.test.ts`.
+- El adaptador nunca cachea IDs negativos (`< 0`) de dry-run en sus cachés internas (UTM, etiquetas, métodos de pago), para que cada pedido simulado empiece limpio.
+- Tests: `test/dry-run.test.ts`, `test/replay-order.test.ts`, `test/partner-address.test.ts` y la cola en `test/integration/queue.int.test.ts`.
 
 ## Relacionado
 

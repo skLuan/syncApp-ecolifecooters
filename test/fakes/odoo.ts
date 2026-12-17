@@ -19,6 +19,28 @@ export interface FakeSaleOrder {
   source_id?: number;
   medium_id?: number;
   campaign_id?: number;
+  preferred_payment_method_line_id?: number;
+  tag_ids?: unknown[];
+}
+
+export interface FakePartner {
+  id: number;
+  name?: string;
+  email?: string;
+  parent_id?: number;
+  type?: string;
+  street?: string | false;
+  street2?: string | false;
+  zip?: string | false;
+  city?: string | false;
+  country_id?: number | [number, string] | false;
+  phone?: string | false;
+}
+
+export interface FakePaymentMethodLine {
+  id: number;
+  name: string;
+  payment_type: 'inbound' | 'outbound';
 }
 
 /** Fecha que pone el Odoo falso al confirmar, igual que hace Odoo con `date_order = now()`. */
@@ -39,11 +61,16 @@ export class FakeOdoo implements OdooTransport {
     ['ENVIO', 99],
     ['CARGO', 98],
   ]);
-  partners: { id: number; email?: string; parent_id?: number; type?: string }[] = [];
+  partners: FakePartner[] = [];
   orders = new Map<number, FakeSaleOrder>();
   /** Registros de utm.source / utm.medium / utm.campaign, por modelo. */
   utm = new Map<string, { id: number; name: string; title?: string }[]>();
+  /** Líneas de método de pago (account.payment.method.line). */
+  paymentMethodLines: FakePaymentMethodLine[] = [];
+  /** Etiquetas de ventas/CRM (crm.tag). */
+  tags: { id: number; name: string }[] = [];
   private nextUtmId = 700;
+  private nextTagId = 800;
   /** amount_total que Odoo "calcula" al crear el pedido. */
   amountTotal = 120.8;
   private nextOrderId = 501;
@@ -110,6 +137,10 @@ export class FakeOdoo implements OdooTransport {
           source_id: vals.source_id as number | undefined,
           medium_id: vals.medium_id as number | undefined,
           campaign_id: vals.campaign_id as number | undefined,
+          preferred_payment_method_line_id: vals.preferred_payment_method_line_id as
+            | number
+            | undefined,
+          tag_ids: vals.tag_ids as unknown[] | undefined,
         });
         return [id];
       }
@@ -158,23 +189,75 @@ export class FakeOdoo implements OdooTransport {
       case 'res.partner.search_read': {
         const email = domain.find((d) => d[0] === 'email')?.[2];
         const parent = domain.find((d) => d[0] === 'parent_id')?.[2];
+        const fields = (params.fields ?? ['id']) as string[];
         return this.partners
           .filter((p) =>
             email !== undefined
               ? p.email?.toLowerCase() === String(email).toLowerCase() && !p.parent_id
               : p.parent_id === parent && p.type === 'delivery',
           )
-          .map((p) => ({ id: p.id }));
+          .map((p) => {
+            const rec = p as unknown as Record<string, unknown>;
+            return Object.fromEntries([['id', p.id], ...fields.map((f) => [f, rec[f] ?? false])]);
+          });
+      }
+      case 'res.partner.read': {
+        const fields = (params.fields ?? ['id']) as string[];
+        return ids.flatMap((id) => {
+          const p = this.partners.find((x) => x.id === id);
+          if (!p) return [];
+          const rec = p as unknown as Record<string, unknown>;
+          return [Object.fromEntries([['id', p.id], ...fields.map((f) => [f, rec[f] ?? false])])];
+        });
+      }
+      case 'res.partner.write': {
+        const vals = (params.vals ?? {}) as Partial<FakePartner>;
+        for (const id of ids) {
+          const p = this.partners.find((x) => x.id === id);
+          if (!p) throw new PermanentError(`Odoo MissingError: res.partner(${id}) no existe`);
+          Object.assign(p, vals);
+        }
+        return true;
       }
       case 'res.partner.create': {
         const vals = (params.vals_list as Record<string, unknown>[])[0] ?? {};
         const id = this.nextPartnerId++;
         this.partners.push({
           id,
+          name: vals.name as string | undefined,
           email: vals.email as string | undefined,
           parent_id: vals.parent_id as number | undefined,
           type: vals.type as string | undefined,
+          street: vals.street as string | false | undefined,
+          street2: vals.street2 as string | false | undefined,
+          zip: vals.zip as string | false | undefined,
+          city: vals.city as string | false | undefined,
+          country_id: vals.country_id as number | false | undefined,
+          phone: vals.phone as string | false | undefined,
         });
+        return [id];
+      }
+      case 'account.payment.method.line.search_read': {
+        const name = String(domain.find((d) => d[0] === 'name')?.[2] ?? '').replace(/\\(.)/g, '$1');
+        const paymentType = domain.find((d) => d[0] === 'payment_type')?.[2];
+        return this.paymentMethodLines
+          .filter(
+            (m) =>
+              m.name.toLowerCase() === name.toLowerCase() &&
+              (paymentType === undefined || m.payment_type === paymentType),
+          )
+          .map((m) => ({ id: m.id }));
+      }
+      case 'crm.tag.search_read': {
+        const name = String(domain.find((d) => d[0] === 'name')?.[2] ?? '').replace(/\\(.)/g, '$1');
+        return this.tags
+          .filter((t) => t.name.toLowerCase() === name.toLowerCase())
+          .map((t) => ({ id: t.id }));
+      }
+      case 'crm.tag.create': {
+        const vals = (params.vals_list as { name: string }[])[0];
+        const id = this.nextTagId++;
+        this.tags.push({ id, name: vals?.name ?? '' });
         return [id];
       }
       case 'utm.source.search_read':

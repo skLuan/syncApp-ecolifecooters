@@ -20,6 +20,7 @@ Orden recomendado: **Odoo → Hostinger → WooCommerce → prueba**. Cada paso 
    - `CARGO`: solo si la web cobra cargos extra (*fees*).
    - Productos como la matrícula DGT o el taller: decidir si existen en Odoo.
 7. **Impuestos ([D12](adr/0012-odoo-sin-iva-precio-cobrado.md)):** la app envía el precio **cobrado** (WooCommerce no desglosa IVA). Los productos en Odoo van **sin impuesto de venta**; si alguno lo conserva, el pedido entra con el total inflado y aparece `Total distinto` en `sync_log`. Si hay diferencias de céntimos con cantidades mayores que 1, sube la precisión decimal *Precio de producto* a 4.
+8. **Métodos de pago entrantes ([ADR-0023](adr/0023-metodo-de-pago-en-odoo.md)):** si activas `ODOO_PAYMENT_METHODS`, crea las líneas de método de pago entrante (`account.payment.method.line` con `payment_type = 'inbound'`, ej. *Stripe*, *ViaBill*, *PayPal*, *Transferencia bancaria*) en los diarios de Odoo antes de poner la variable. Si falta alguno, el pedido entra igual con un aviso en `sync_log`.
 
 ## 2. Desplegar en Hostinger (subtarea 3)
 
@@ -117,6 +118,7 @@ Validadas al arrancar (`src/config.ts`). Si falta una obligatoria, la app no arr
 | `ODOO_SHIPPING_PRODUCT_SKU` | `ENVIO` | |
 | `ODOO_FEE_PRODUCT_SKU` | `CARGO` | |
 | `ODOO_ORDER_REF_PREFIX` | `WEB-` | |
+| `ODOO_PAYMENT_METHODS` | vacío (`{}`) | JSON `pasarela WooCommerce → nombre del método entrante en Odoo` ([ADR-0023](adr/0023-metodo-de-pago-en-odoo.md)), ej. `{"stripe":"Stripe","viabill_official":"ViaBill","ppcp-gateway":"PayPal","bacs":"Transferencia bancaria"}`. `stripe_klarna` hereda `stripe` y lleva etiqueta *Klarna*. Vacío = no fija `preferred_payment_method_line_id` (las etiquetas `tag_ids` sí se aplican) |
 | `STOCK_SYNC_ENABLED` | `false` | Activar solo con `ODOO_CONFIRM_ORDERS=true` (ver [OPERACION.md](OPERACION.md#stock)) |
 | `ODOO_STOCK_LOCATION_ID` | vacío | Vacío = todas las ubicaciones internas |
 | `JOBS_BATCH_SIZE` | `20` | Jobs por ejecución de `/jobs/run` |

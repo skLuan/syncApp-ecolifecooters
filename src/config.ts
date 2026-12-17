@@ -22,6 +22,47 @@ const optionalInt = z
   .optional()
   .transform((v) => (v && v.trim() !== '' ? Number.parseInt(v, 10) : undefined));
 
+/** ADR-0023: tabla JSON pasarela WooCommerce → nombre del método de pago entrante en Odoo. */
+export const paymentMethodsSchema = z
+  .string()
+  .default('')
+  .transform((raw, ctx): Record<string, string> => {
+    const trimmed = raw.trim();
+    if (!trimmed) return {};
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'debe ser un objeto JSON válido, ej. {"stripe":"Stripe","viabill_official":"ViaBill"}',
+      });
+      return z.NEVER;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'debe ser un objeto JSON clave → valor (ej. {"stripe":"Stripe"})',
+      });
+      return z.NEVER;
+    }
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      const key = k.trim().toLowerCase();
+      const val = typeof v === 'string' ? v.trim() : '';
+      if (!key || !val) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `entrada inválida "${k}": clave y valor deben ser texto no vacío`,
+        });
+        return z.NEVER;
+      }
+      out[key] = val;
+    }
+    return out;
+  });
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().default(3000),
@@ -80,6 +121,8 @@ const EnvSchema = z.object({
   ODOO_SHIPPING_PRODUCT_SKU: z.string().default('ENVIO'),
   ODOO_FEE_PRODUCT_SKU: z.string().default('CARGO'),
   ODOO_ORDER_REF_PREFIX: z.string().default('WEB-'),
+  /** ADR-0023: pasarela WooCommerce → método de pago entrante en Odoo (JSON). Vacío = desactivado. */
+  ODOO_PAYMENT_METHODS: paymentMethodsSchema,
 
   STOCK_SYNC_ENABLED: bool,
   ODOO_STOCK_LOCATION_ID: optionalInt,

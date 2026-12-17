@@ -35,6 +35,8 @@ npm run dev                   # http://localhost:3000/health → {"ok":true,"db"
 | `npx tsx scripts/woo-orders-report.ts <desde> <hasta>` | Informe de pedidos de WooCommerce sin datos personales (estados, SKU, IVA, ViaBill) |
 | `npx tsx scripts/sku-audit.ts <desde> <hasta>` | Cruza SKU de WooCommerce con la Referencia interna de Odoo, impuestos y productos de servicio. Solo lecturas; ~2,5 min |
 | `npx tsx scripts/capture-fixture.ts <id>:<caso> …` | Descarga pedidos reales y los guarda **anonimizados** en `test/fixtures/woo/` |
+| `npx tsx scripts/replay-order.ts --dry-run <id> …` | Simula (o aplica con `--apply`) uno o varios pedidos reales de WooCommerce contra Odoo sin tocar producción (también acepta `--from` / `--to`) |
+| `npx tsx scripts/backfill-partner-addresses.ts --dry-run [desde] [hasta]` | Lista (o completa con `--apply`) campos de dirección vacíos en contactos existentes de Odoo, sin sobrescribir datos ni imprimir PII |
 | `npm run lint` / `lint:fix` | Biome (formato + lint) |
 | `npm run typecheck` | TypeScript sin compilar |
 | `npm run build` | Compila a `dist/` |

@@ -326,3 +326,36 @@ También: recomendación A en ADR-0015 (Odoo emite la factura legal) y preguntas
 **Siguiente:**
 - Probar el dry-run en local contra `eco-volt` con 2–3 pedidos de noviembre y revisar las notas con contabilidad.
 - ADR-0026 (direcciones) y ADR-0023 (método de pago); `replay-order` con `--dry-run`.
+
+## 2026-12-16 — ADR-0026 (direcciones), ADR-0023 (método de pago y etiquetas) y replay-order --dry-run
+
+**Hecho:**
+- **Verificación de esquema en Odoo 20.0+e (`eco-volt`, solo lectura):** confirmado mediante `fields_get` que en `sale.order` el campo *Método de pago* es `preferred_payment_method_line_id` (`many2one` → `account.payment.method.line`, con dominio `payment_type = 'inbound'`, heredado también por `account.move`) y *Etiquetas* es `tag_ids` (`many2many` → `crm.tag`). Hoy en `eco-volt` solo existe `Transferencia bancaria` como línea entrante específica (`Stripe`, `ViaBill` y `PayPal` siguen pendientes de crear en los diarios).
+- **ADR-0026 (direcciones de contactos):**
+  - Nuevo `src/targets/odoo/partner-address.ts` + actualización de `OdooAdapter.upsertPartner`: al encontrar un contacto existente (tanto por búsqueda por email como ya mapeado en `id_map`), lee `street`, `street2`, `zip`, `city`, `country_id` y `phone` y escribe únicamente los campos vacíos sin sobrescribir nunca datos editados en Odoo (`street2` solo se rellena si también faltaba `street`).
+  - Nuevo `scripts/backfill-partner-addresses.ts` (`scripts/lib/backfill.ts`): recorre pedidos de WooCommerce en un rango de fechas, agrupa por email priorizando el pedido más reciente, corre en `--dry-run` por defecto usando `DryRunTransport` y exige `--apply` para escribir. Salida RGPD: solo IDs, nombres de campo y recuentos.
+- **ADR-0023 (método de pago y etiquetas):**
+  - Nueva variable `ODOO_PAYMENT_METHODS` en `src/config.ts` (validada con zod, por defecto `{}`), `.env.example` y `docs/DESPLIEGUE.md`.
+  - `OdooAdapter.resolvePayment`: busca `account.payment.method.line` con `payment_type = 'inbound'` y asigna `preferred_payment_method_line_id` (con caché positiva; `stripe_klarna` hereda `stripe`); busca o crea `crm.tag` y asigna `tag_ids` (*Stripe*, *Klarna*, *ViaBill*, *PayPal*, *Transferencia bancaria*…). La nota con el ID de transacción queda intacta. Un método sin configurar/inexistente o un `PermanentError` solo añade aviso sin bloquear el pedido.
+- **ADR-0027 (`replay-order`):**
+  - Nuevo `scripts/replay-order.ts` (`scripts/lib/replay.ts`): acepta IDs de pedido o rango `--from`/`--to`, corre en `--dry-run` por defecto usando `DryRunTransport`, `DryRunIdMap` y `DryRunTarget`, y exige `--apply` para escribir en Odoo y WooCommerce.
+  - Guard en `OdooAdapter`: las cachés internas (`utmCache`, `tagCache`, `paymentMethodCache`) no guardan IDs negativos (`< 0`) de dry-run para que cada simulación empiece limpia.
+- **Docs y tests:** ADRs `0023`, `0026` y `0027`, `docs/adr/README.md`, `ARQUITECTURA.md`, `DESPLIEGUE.md`, `OPERACION.md`, `README.md` y `.env.example` actualizados; 24 tests unitarios nuevos (`test/partner-address.test.ts`, `test/payment-method.test.ts`, `test/replay-order.test.ts` y `test/config.test.ts`).
+
+**Intentado / descartado:**
+- Crear automáticamente `account.payment.method.line` desde el adaptador: descartado porque cada línea depende del diario bancario/contable elegido por contabilidad.
+- Rellenar `street2` cuando `street` ya tiene valor en Odoo: descartado para evitar mezclar líneas de dos direcciones distintas si el contacto se editó a mano.
+- Cachear IDs negativos de `DryRunTransport` en `tagCache`/`utmCache`: descartado porque alteraría el conteo de IDs ficticios al simular varios pedidos seguidos.
+
+**Aprendido:**
+- En `account.payment.method.line` coexisten filas `inbound` (cobros) y `outbound` (pagos a proveedores) con el mismo nombre (`Manual Payment`, `Pago manual`). Filtrar `payment_type = 'inbound'` evita errores de dominio en `sale.order.preferred_payment_method_line_id`.
+- En el deploy actual a `https://sync.ecolifescooters.com`, el subdominio responde con `x-powered-by: PHP/8.4.28` (*Próximamente*) y devuelve HTML 404 en `/health` (configuración de Web App Node en hPanel pendiente por parte de quien tiene acceso a Hostinger).
+
+**No verificado:**
+- Tests de integración contra MariaDB (`npm run test:int`): Docker no estaba en marcha en este entorno.
+- Ejecución real de `scripts/replay-order.ts --dry-run` y `scripts/backfill-partner-addresses.ts --dry-run` contra `eco-volt` con `.env` de producción (requiere claves REST y API key de Odoo en `.env`).
+
+**Siguiente:**
+- Corregir el enrutamiento Node en hPanel para que `https://sync.ecolifescooters.com/health` sirva la app Node (no PHP) y desbloquear el job de deploy.
+- Crear en Odoo (`eco-volt`) las líneas de método de pago entrante (`Stripe`, `ViaBill`, `PayPal`) y cargar `ODOO_PAYMENT_METHODS` en hPanel.
+- Ejecutar `scripts/replay-order.ts --dry-run` con 2–3 pedidos reales de noviembre y `scripts/backfill-partner-addresses.ts --dry-run` para validar con contabilidad.

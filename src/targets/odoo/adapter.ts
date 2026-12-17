@@ -5,10 +5,16 @@ import type {
   Customer,
   Order,
   OrderState,
+  Payment,
   StockLevel,
 } from '../../core/model.js';
 import type { IdMap } from '../../core/store.js';
 import type { TargetAdapter, UpsertResult } from '../../core/target.js';
+import {
+  fillPartnerAddressGaps,
+  type OdooPartnerAddress,
+  PARTNER_ADDRESS_FIELDS,
+} from './partner-address.js';
 import type { OdooTransport } from './transport.js';
 
 export interface OdooAdapterOptions {
@@ -17,6 +23,8 @@ export interface OdooAdapterOptions {
   feeProductSku: string;
   orderRefPrefix: string;
   stockLocationId?: number;
+  /** ADR-0023: pasarela WooCommerce → nombre del método de pago entrante en Odoo. */
+  paymentMethods?: Record<string, string>;
 }
 
 const TARGET = 'odoo';
@@ -34,6 +42,18 @@ const UTM_FIELDS = {
   medium: { field: 'medium_id', model: 'utm.medium' },
   campaign: { field: 'campaign_id', model: 'utm.campaign' },
 } as const satisfies Record<keyof Attribution, { field: string; model: string }>;
+
+/**
+ * Etiquetas de pasarela en Odoo (`crm.tag`, ADR-0023).
+ * Klarna se liquida por Stripe (método de pago Stripe), pero lleva etiqueta propia "Klarna".
+ */
+const PAYMENT_TAG_NAMES: Readonly<Record<string, string>> = {
+  stripe: 'Stripe',
+  stripe_klarna: 'Klarna',
+  viabill_official: 'ViaBill',
+  'ppcp-gateway': 'PayPal',
+  bacs: 'Transferencia bancaria',
+};
 
 /** `=ilike` trata `%` y `_` como comodines: se escapan para buscar el nombre exacto. */
 function escapeLike(value: string): string {
@@ -62,12 +82,19 @@ export class OdooAdapter implements TargetAdapter {
   readonly name = TARGET;
   private countryCache = new Map<string, number | false>();
   private utmCache = new Map<string, number>();
+  private paymentMethodCache = new Map<string, number>();
+  private tagCache = new Map<string, number>();
+  private readonly normalizedPaymentMethods: Record<string, string>;
 
   constructor(
     private readonly odoo: OdooTransport,
     private readonly idMap: IdMap,
     private readonly opts: OdooAdapterOptions,
-  ) {}
+  ) {
+    this.normalizedPaymentMethods = Object.fromEntries(
+      Object.entries(opts.paymentMethods ?? {}).map(([k, v]) => [k.trim().toLowerCase(), v.trim()]),
+    );
+  }
 
   async ping(): Promise<void> {
     await this.odoo.call('res.users', 'search_read', {
@@ -137,8 +164,9 @@ export class OdooAdapter implements TargetAdapter {
       ? await this.createDeliveryAddress(partnerId, order.customer.shipping, order.customer)
       : partnerId;
 
-    // Origen de la venta (Seguimiento). No bloquea el pedido.
+    // Origen de la venta (Seguimiento) y método/etiqueta de pago. Ninguno bloquea el pedido.
     const utm = await this.resolveAttribution(order.attribution, warnings);
+    const payment = await this.resolvePayment(order.payment, warnings);
 
     // Líneas. Precios SIN IVA: Odoo aplica los impuestos configurados en cada producto.
     const lines: Line[] = order.lines.map((l) => [
@@ -197,6 +225,7 @@ export class OdooAdapter implements TargetAdapter {
           date_order: toOdooDatetime(order.createdAt),
           note,
           ...utm,
+          ...payment,
           order_line: lines,
         },
       ],
@@ -398,7 +427,109 @@ export class OdooAdapter implements TargetAdapter {
       const vals = model === 'utm.campaign' ? { name, title: name } : { name };
       id = firstId(await this.odoo.call<number | number[]>(model, 'create', { vals_list: [vals] }));
     }
-    this.utmCache.set(cacheKey, id);
+    // No cachear IDs negativos de dry-run: cada pedido simulado empieza limpio (ADR-0027).
+    if (id > 0) this.utmCache.set(cacheKey, id);
+    return id;
+  }
+
+  /**
+   * Método de pago (`preferred_payment_method_line_id`) y etiqueta de pasarela (`tag_ids`)
+   * en el pedido de venta (ADR-0023). Si la pasarela no está en `ODOO_PAYMENT_METHODS` o falta
+   * el registro/permiso en Odoo, el pedido se crea igual y se añade un aviso.
+   */
+  private async resolvePayment(
+    payment: Payment,
+    warnings: string[],
+  ): Promise<Record<string, unknown>> {
+    const gateway = payment.method.trim().toLowerCase();
+    if (!gateway) return {};
+
+    const vals: Record<string, unknown> = {};
+    const hasConfiguredMethods = Object.keys(this.normalizedPaymentMethods).length > 0;
+
+    if (hasConfiguredMethods) {
+      // Klarna liquida por Stripe: si no tiene entrada propia, hereda el método de "stripe".
+      const methodName =
+        this.normalizedPaymentMethods[gateway] ??
+        (gateway === 'stripe_klarna' ? this.normalizedPaymentMethods.stripe : undefined);
+
+      if (!methodName) {
+        warnings.push(
+          `Pasarela "${payment.method}" sin método de pago configurado en ODOO_PAYMENT_METHODS.`,
+        );
+      } else {
+        try {
+          const lineId = await this.paymentMethodLineId(methodName);
+          if (lineId !== null) {
+            vals.preferred_payment_method_line_id = lineId;
+          } else {
+            warnings.push(
+              `Método de pago "${methodName}" no encontrado en Odoo (account.payment.method.line entrante).`,
+            );
+          }
+        } catch (err) {
+          if (!(err instanceof PermanentError)) throw err;
+          warnings.push(`No se pudo asignar el método de pago "${methodName}": ${err.message}`);
+        }
+      }
+    }
+
+    const tagName =
+      PAYMENT_TAG_NAMES[gateway] ?? this.normalizedPaymentMethods[gateway] ?? payment.method.trim();
+    if (tagName) {
+      try {
+        const tagId = await this.crmTagId(tagName);
+        vals.tag_ids = [[6, 0, [tagId]]];
+      } catch (err) {
+        if (!(err instanceof PermanentError)) throw err;
+        warnings.push(`No se pudo asignar la etiqueta "${tagName}": ${err.message}`);
+      }
+    }
+
+    return vals;
+  }
+
+  private async paymentMethodLineId(name: string): Promise<number | null> {
+    const cacheKey = name.toLowerCase();
+    const cached = this.paymentMethodCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+
+    // En Odoo 20, sale.order.preferred_payment_method_line_id exige payment_type = 'inbound'.
+    const [found] = await this.odoo.call<{ id: number }[]>(
+      'account.payment.method.line',
+      'search_read',
+      {
+        domain: [
+          ['name', '=ilike', escapeLike(name)],
+          ['payment_type', '=', 'inbound'],
+        ],
+        fields: ['id'],
+        limit: 1,
+      },
+    );
+    const id = found?.id ?? null;
+    if (id !== null && id > 0) this.paymentMethodCache.set(cacheKey, id);
+    return id;
+  }
+
+  private async crmTagId(name: string): Promise<number> {
+    const cacheKey = name.toLowerCase();
+    const cached = this.tagCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+
+    const [found] = await this.odoo.call<{ id: number }[]>('crm.tag', 'search_read', {
+      domain: [['name', '=ilike', escapeLike(name)]],
+      fields: ['id'],
+      limit: 1,
+      context: { active_test: false },
+    });
+    let id = found?.id;
+    if (id === undefined) {
+      id = firstId(
+        await this.odoo.call<number | number[]>('crm.tag', 'create', { vals_list: [{ name }] }),
+      );
+    }
+    if (id > 0) this.tagCache.set(cacheKey, id);
     return id;
   }
 
@@ -427,22 +558,40 @@ export class OdooAdapter implements TargetAdapter {
     };
   }
 
-  /** Busca el cliente por email; si no existe, lo crea. Nunca sobrescribe datos editados en Odoo. */
+  /**
+   * Busca el cliente por email; si ya existe, rellena solo los campos de dirección vacíos sin
+   * sobrescribir datos editados en Odoo (ADR-0026). Si no existe, lo crea.
+   */
   private async upsertPartner(c: Customer): Promise<number> {
     const mapped = await this.idMap.get('customer', SOURCE, c.email, TARGET);
-    if (mapped) return Number(mapped.targetId);
+    if (mapped) {
+      const id = Number(mapped.targetId);
+      const [row] = await this.odoo.call<OdooPartnerAddress[]>(
+        'res.partner',
+        'read',
+        { fields: ['id', ...PARTNER_ADDRESS_FIELDS] },
+        [id],
+      );
+      if (row) {
+        await fillPartnerAddressGaps(this.odoo, row, c, (code) => this.countryId(code));
+      }
+      return id;
+    }
 
-    const found = await this.searchRead<{ id: number }>(
+    const found = await this.searchRead<OdooPartnerAddress>(
       'res.partner',
       [
         ['email', '=ilike', c.email],
         ['parent_id', '=', false],
       ],
-      ['id'],
+      ['id', ...PARTNER_ADDRESS_FIELDS],
       1,
     );
-    let id = found[0]?.id;
-    if (!id) {
+    let id: number;
+    if (found[0]) {
+      id = found[0].id;
+      await fillPartnerAddressGaps(this.odoo, found[0], c, (code) => this.countryId(code));
+    } else {
       const created = await this.odoo.call<number | number[]>('res.partner', 'create', {
         vals_list: [
           {

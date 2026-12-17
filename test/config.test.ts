@@ -66,4 +66,28 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, WOO_VAT_INCLUDED_UNTIL: '2026-12-03' })).toThrow();
     expect(() => loadConfig({ ...base, WOO_LEGACY_VAT_RATE: '21' })).toThrow();
   });
+
+  it('ADR-0023: ODOO_PAYMENT_METHODS acepta JSON válido o vacío y rechaza entradas inválidas', () => {
+    expect(loadConfig(base).ODOO_PAYMENT_METHODS).toEqual({});
+    expect(loadConfig({ ...base, ODOO_PAYMENT_METHODS: '   ' }).ODOO_PAYMENT_METHODS).toEqual({});
+    expect(
+      loadConfig({
+        ...base,
+        ODOO_PAYMENT_METHODS: '{"Stripe":"Stripe","viabill_official":"ViaBill"}',
+      }).ODOO_PAYMENT_METHODS,
+    ).toEqual({ stripe: 'Stripe', viabill_official: 'ViaBill' });
+
+    expect(() => loadConfig({ ...base, ODOO_PAYMENT_METHODS: '{mal' })).toThrow(
+      /ODOO_PAYMENT_METHODS/,
+    );
+    expect(() => loadConfig({ ...base, ODOO_PAYMENT_METHODS: '["Stripe"]' })).toThrow(
+      /ODOO_PAYMENT_METHODS/,
+    );
+    expect(() => loadConfig({ ...base, ODOO_PAYMENT_METHODS: '{"stripe":""}' })).toThrow(
+      /ODOO_PAYMENT_METHODS/,
+    );
+    expect(() => loadConfig({ ...base, ODOO_PAYMENT_METHODS: '{"stripe":123}' })).toThrow(
+      /ODOO_PAYMENT_METHODS/,
+    );
+  });
 });
