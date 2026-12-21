@@ -90,4 +90,61 @@ describe('loadConfig', () => {
       /ODOO_PAYMENT_METHODS/,
     );
   });
+
+  it('ADR-0021: ALERT_SMTP_* opcional por defecto y validado cuando se activa', () => {
+    const off = loadConfig(base);
+    expect(off.ALERT_SMTP_HOST).toBe('');
+    expect(off.ALERT_SMTP_PORT).toBe(465);
+    expect(off.ALERT_SMTP_SECURE).toBe(true);
+    expect(off.ALERT_EMAIL_TO).toEqual([]);
+
+    const on465 = loadConfig({
+      ...base,
+      ALERT_SMTP_HOST: 'smtp.hostinger.com',
+      ALERT_SMTP_USER: 'alertas@ecolifescooters.com',
+      ALERT_SMTP_PASS: 'super-secret',
+      ALERT_EMAIL_TO: 'ops@ecolifescooters.com, contabilidad@ecolifescooters.com',
+    });
+    expect(on465.ALERT_SMTP_SECURE).toBe(true);
+    expect(on465.ALERT_EMAIL_FROM).toBe('alertas@ecolifescooters.com');
+    expect(on465.ALERT_EMAIL_TO).toEqual([
+      'ops@ecolifescooters.com',
+      'contabilidad@ecolifescooters.com',
+    ]);
+
+    const on587 = loadConfig({
+      ...base,
+      ALERT_SMTP_HOST: 'smtp.hostinger.com',
+      ALERT_SMTP_PORT: '587',
+      ALERT_EMAIL_FROM: 'alertas@ecolifescooters.com',
+      ALERT_EMAIL_TO: 'ops@ecolifescooters.com',
+    });
+    expect(on587.ALERT_SMTP_SECURE).toBe(false);
+
+    expect(() =>
+      loadConfig({
+        ...base,
+        ALERT_SMTP_HOST: 'smtp.hostinger.com',
+        ALERT_EMAIL_FROM: 'alertas@ecolifescooters.com',
+      }),
+    ).toThrow(/ALERT_EMAIL_TO/);
+
+    expect(() =>
+      loadConfig({
+        ...base,
+        ALERT_SMTP_HOST: 'smtp.hostinger.com',
+        ALERT_EMAIL_FROM: 'alertas@ecolifescooters.com',
+        ALERT_EMAIL_TO: 'no-es-email',
+      }),
+    ).toThrow(/ALERT_EMAIL_TO/);
+
+    expect(() =>
+      loadConfig({
+        ...base,
+        ALERT_SMTP_HOST: 'smtp.hostinger.com',
+        ALERT_SMTP_USER: 'alertas@ecolifescooters.com',
+        ALERT_EMAIL_TO: 'ops@ecolifescooters.com',
+      }),
+    ).toThrow(/ALERT_SMTP_PASS/);
+  });
 });

@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Config } from './config.js';
-import { LogNotifier } from './core/notifier.js';
+import { createNotifier } from './core/notifier.js';
 import { JobProcessor } from './core/processor.js';
 import { MysqlJobQueue } from './core/queue.js';
 import { MysqlIdMap, MysqlStateStore, MysqlSyncLog } from './core/store.js';
@@ -40,7 +40,7 @@ export function createServices(config: Config, log: FastifyBaseLogger) {
     target,
     syncLog,
     woo,
-    notifier: new LogNotifier(log),
+    notifier: createNotifier(config, log),
     log,
     parseOrder: (payload) =>
       wooOrderToOrder(payload, {

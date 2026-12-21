@@ -63,74 +63,140 @@ export const paymentMethodsSchema = z
     return out;
   });
 
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  PORT: z.coerce.number().int().default(3000),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
-  PUBLIC_URL: z.string().default('http://localhost:3000'),
+const optionalBool = z
+  .enum(['true', 'false', '1', '0', ''])
+  .optional()
+  .transform((v) => (v === undefined || v === '' ? undefined : v === 'true' || v === '1'));
 
-  JOBS_TOKEN: z.string().min(16, 'JOBS_TOKEN debe tener al menos 16 caracteres'),
-  ADMIN_TOKEN: z.string().min(16, 'ADMIN_TOKEN debe tener al menos 16 caracteres'),
+const emailAddress = z.email();
 
-  DB_HOST: z.string().default('127.0.0.1'),
-  DB_PORT: z.coerce.number().int().default(3306),
-  DB_USER: z.string(),
-  DB_PASSWORD: z.string(),
-  DB_NAME: z.string(),
-  RUN_MIGRATIONS_ON_START: bool,
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    PORT: z.coerce.number().int().default(3000),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+    PUBLIC_URL: z.string().default('http://localhost:3000'),
 
-  WOO_URL: z.url(),
-  WOO_CONSUMER_KEY: z.string(),
-  WOO_CONSUMER_SECRET: z.string(),
-  WOO_WEBHOOK_SECRET: z.string().min(8),
-  SYNC_ORDER_STATUSES: csv.superRefine((statuses, ctx) => {
-    if (statuses.length === 0) {
+    JOBS_TOKEN: z.string().min(16, 'JOBS_TOKEN debe tener al menos 16 caracteres'),
+    ADMIN_TOKEN: z.string().min(16, 'ADMIN_TOKEN debe tener al menos 16 caracteres'),
+
+    DB_HOST: z.string().default('127.0.0.1'),
+    DB_PORT: z.coerce.number().int().default(3306),
+    DB_USER: z.string(),
+    DB_PASSWORD: z.string(),
+    DB_NAME: z.string(),
+    RUN_MIGRATIONS_ON_START: bool,
+
+    WOO_URL: z.url(),
+    WOO_CONSUMER_KEY: z.string(),
+    WOO_CONSUMER_SECRET: z.string(),
+    WOO_WEBHOOK_SECRET: z.string().min(8),
+    SYNC_ORDER_STATUSES: csv.superRefine((statuses, ctx) => {
+      if (statuses.length === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'vacío: no se sincronizaría ningún pedido (ej. processing,completed,cancelled)',
+        });
+      }
+      const unknown = statuses.filter((s) => !Object.hasOwn(WOO_STATUS_TO_STATE, s));
+      if (unknown.length) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `estados sin equivalente en el modelo común: ${unknown.join(', ')}. Válidos: ${Object.keys(WOO_STATUS_TO_STATE).join(', ')}`,
+        });
+      }
+    }),
+    WOO_VAT_META_KEYS: csv,
+    /** D13: pedidos creados antes de esta fecha (ISO con zona) y sin impuestos llevan el IVA incluido. */
+    WOO_VAT_INCLUDED_UNTIL: z
+      .union([z.literal(''), z.iso.datetime({ offset: true })])
+      .optional()
+      .transform((v) => (v ? new Date(v) : undefined)),
+    WOO_LEGACY_VAT_RATE: z.coerce.number().min(0).max(1).default(0.21),
+    /** D13: SKU exentos de IVA (ej. matrícula DGT) que no se convierten en esos pedidos. */
+    WOO_LEGACY_VAT_EXEMPT_SKUS: csv,
+
+    TARGET: z.enum(['odoo']).default('odoo'),
+    /** ADR-0027: lee de Odoo y WooCommerce pero no escribe en ninguno; los jobs acaban en dry_run. */
+    SYNC_DRY_RUN: bool,
+
+    ODOO_URL: z.url(),
+    ODOO_DB: z.string(),
+    ODOO_LOGIN: z.string(),
+    ODOO_API_KEY: z.string(),
+    ODOO_API: z.enum(['json2', 'jsonrpc']).default('json2'),
+    ODOO_CONFIRM_ORDERS: bool,
+    ODOO_SHIPPING_PRODUCT_SKU: z.string().default('ENVIO'),
+    ODOO_FEE_PRODUCT_SKU: z.string().default('CARGO'),
+    ODOO_ORDER_REF_PREFIX: z.string().default('WEB-'),
+    /** ADR-0023: pasarela WooCommerce → método de pago entrante en Odoo (JSON). Vacío = desactivado. */
+    ODOO_PAYMENT_METHODS: paymentMethodsSchema,
+
+    STOCK_SYNC_ENABLED: bool,
+    ODOO_STOCK_LOCATION_ID: optionalInt,
+
+    /** ADR-0021: alertas por email vía SMTP (vacío = solo LogNotifier). */
+    ALERT_SMTP_HOST: z.string().trim().default(''),
+    ALERT_SMTP_PORT: z.coerce.number().int().positive().default(465),
+    ALERT_SMTP_SECURE: optionalBool,
+    ALERT_SMTP_USER: z.string().trim().default(''),
+    ALERT_SMTP_PASS: z.string().default(''),
+    ALERT_EMAIL_FROM: z.string().trim().default(''),
+    ALERT_EMAIL_TO: csv,
+    ALERT_SMTP_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
+
+    JOBS_BATCH_SIZE: z.coerce.number().int().positive().default(20),
+    JOBS_TIME_BUDGET_MS: z.coerce.number().int().positive().default(25_000),
+    JOBS_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  })
+  .superRefine((env, ctx) => {
+    if (!env.ALERT_SMTP_HOST) return;
+
+    if (env.ALERT_EMAIL_TO.length === 0) {
       ctx.addIssue({
         code: 'custom',
-        message: 'vacío: no se sincronizaría ningún pedido (ej. processing,completed,cancelled)',
+        path: ['ALERT_EMAIL_TO'],
+        message:
+          'obligatorio cuando ALERT_SMTP_HOST está configurado (uno o más emails separados por coma)',
       });
+    } else {
+      for (const addr of env.ALERT_EMAIL_TO) {
+        if (!emailAddress.safeParse(addr).success) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['ALERT_EMAIL_TO'],
+            message: `email destinatario inválido: "${addr}"`,
+          });
+        }
+      }
     }
-    const unknown = statuses.filter((s) => !Object.hasOwn(WOO_STATUS_TO_STATE, s));
-    if (unknown.length) {
+
+    const from = env.ALERT_EMAIL_FROM || env.ALERT_SMTP_USER;
+    if (!from || !emailAddress.safeParse(from).success) {
       ctx.addIssue({
         code: 'custom',
-        message: `estados sin equivalente en el modelo común: ${unknown.join(', ')}. Válidos: ${Object.keys(WOO_STATUS_TO_STATE).join(', ')}`,
+        path: ['ALERT_EMAIL_FROM'],
+        message:
+          'se requiere un email remitente válido en ALERT_EMAIL_FROM (o ALERT_SMTP_USER) cuando ALERT_SMTP_HOST está activo',
       });
     }
-  }),
-  WOO_VAT_META_KEYS: csv,
-  /** D13: pedidos creados antes de esta fecha (ISO con zona) y sin impuestos llevan el IVA incluido. */
-  WOO_VAT_INCLUDED_UNTIL: z
-    .union([z.literal(''), z.iso.datetime({ offset: true })])
-    .optional()
-    .transform((v) => (v ? new Date(v) : undefined)),
-  WOO_LEGACY_VAT_RATE: z.coerce.number().min(0).max(1).default(0.21),
-  /** D13: SKU exentos de IVA (ej. matrícula DGT) que no se convierten en esos pedidos. */
-  WOO_LEGACY_VAT_EXEMPT_SKUS: csv,
 
-  TARGET: z.enum(['odoo']).default('odoo'),
-  /** ADR-0027: lee de Odoo y WooCommerce pero no escribe en ninguno; los jobs acaban en dry_run. */
-  SYNC_DRY_RUN: bool,
-
-  ODOO_URL: z.url(),
-  ODOO_DB: z.string(),
-  ODOO_LOGIN: z.string(),
-  ODOO_API_KEY: z.string(),
-  ODOO_API: z.enum(['json2', 'jsonrpc']).default('json2'),
-  ODOO_CONFIRM_ORDERS: bool,
-  ODOO_SHIPPING_PRODUCT_SKU: z.string().default('ENVIO'),
-  ODOO_FEE_PRODUCT_SKU: z.string().default('CARGO'),
-  ODOO_ORDER_REF_PREFIX: z.string().default('WEB-'),
-  /** ADR-0023: pasarela WooCommerce → método de pago entrante en Odoo (JSON). Vacío = desactivado. */
-  ODOO_PAYMENT_METHODS: paymentMethodsSchema,
-
-  STOCK_SYNC_ENABLED: bool,
-  ODOO_STOCK_LOCATION_ID: optionalInt,
-
-  JOBS_BATCH_SIZE: z.coerce.number().int().positive().default(20),
-  JOBS_TIME_BUDGET_MS: z.coerce.number().int().positive().default(25_000),
-  JOBS_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
-});
+    if (
+      (env.ALERT_SMTP_USER && !env.ALERT_SMTP_PASS) ||
+      (!env.ALERT_SMTP_USER && env.ALERT_SMTP_PASS)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ALERT_SMTP_PASS'],
+        message: 'ALERT_SMTP_USER y ALERT_SMTP_PASS deben configurarse juntos',
+      });
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    ALERT_SMTP_SECURE: env.ALERT_SMTP_SECURE ?? env.ALERT_SMTP_PORT === 465,
+    ALERT_EMAIL_FROM: env.ALERT_EMAIL_FROM || (env.ALERT_SMTP_HOST ? env.ALERT_SMTP_USER : ''),
+  }));
 
 export type Config = z.infer<typeof EnvSchema>;
 

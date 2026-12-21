@@ -218,11 +218,37 @@ describe('JobProcessor: casos de borde', () => {
   });
 
   it('P5: los avisos del destino quedan en sync_log como warn', async () => {
-    const { queue, syncLog, processor } = setup(ok);
+    const { queue, syncLog, notifier, processor } = setup(ok);
     await enqueueFixture(queue);
     await processor.run();
     expect(syncLog.entries).toContainEqual(
       expect.objectContaining({ level: 'warn', message: 'aviso X' }),
+    );
+    expect(notifier.alert).not.toHaveBeenCalled();
+  });
+
+  it('ADR-0021: un aviso de "Total distinto" dispara alerta en el notificador además de warn', async () => {
+    const { queue, syncLog, notifier, processor } = setup({
+      ...ok,
+      upsertOrder: async () => ({
+        targetId: '77',
+        alreadyExisted: false,
+        warnings: [
+          'Total distinto: Odoo 121 vs WooCommerce 100 (dif. 21.00). Revisar impuestos/redondeo.',
+        ],
+      }),
+    });
+    await enqueueFixture(queue);
+    expect(await processor.run()).toMatchObject({ done: 1 });
+    expect(syncLog.entries).toContainEqual(
+      expect.objectContaining({
+        level: 'warn',
+        message: expect.stringMatching(/^Total distinto:/),
+      }),
+    );
+    expect(notifier.alert).toHaveBeenCalledWith(
+      'Total distinto (order:4521)',
+      expect.stringMatching(/Odoo 121 vs WooCommerce 100/),
     );
   });
 

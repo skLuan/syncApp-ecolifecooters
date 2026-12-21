@@ -162,6 +162,13 @@ export class JobProcessor {
         message: w,
       });
       this.d.log.warn({ jobId: job.id, entity: job.entityKey }, w);
+      // ADR-0021: avisar también por email cuando el total de Odoo no cuadra con WooCommerce.
+      if (w.startsWith('Total distinto:')) {
+        await this.d.notifier.alert(
+          `Total distinto (${job.entityKey})`,
+          `Pedido #${order.number} (${this.d.target.name} id ${result.targetId}): ${w}`,
+        );
+      }
     }
 
     if (!result.alreadyExisted) {

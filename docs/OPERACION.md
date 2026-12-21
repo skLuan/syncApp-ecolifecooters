@@ -126,6 +126,10 @@ npx tsx scripts/replay-order.ts --apply 57326
 # Revisar qué campos vacíos de dirección se completarían en contactos existentes (RGPD: solo IDs y nombres de campo)
 npx tsx scripts/backfill-partner-addresses.ts --dry-run 2026-11-01 2026-12-17
 npx tsx scripts/backfill-partner-addresses.ts --apply 2026-11-01 2026-12-17
+
+# Informe sin datos personales de pedidos fallidos, cancelados y rechazos ViaBill (ADR-0022)
+npx tsx scripts/failed-orders-report.ts 2026-11-01 2026-12-21
+npx tsx scripts/failed-orders-report.ts --from 2026-11-01 --to 2026-12-21 --format md --out informe-fallidos.md
 ```
 
 ---
@@ -160,4 +164,4 @@ Si cambias `WOO_WEBHOOK_SECRET`, actualízalo también en los dos webhooks de Wo
 - **Meta:** 0 pedidos perdidos y 0 duplicados.
 - **Escalado:** pedidos en `dead` → equipo The Lamb (responsable técnico de la integración). Problemas de datos en Odoo (productos, impuestos) → responsable de la configuración de Odoo. Pagos y conciliación → contabilidad.
 
-> Las alertas por email aún no existen (subtarea 10): hoy un `dead` solo queda en el log de la app y en `/status`. Mientras no estén, la revisión manual de `/status` es obligatoria.
+> Las alertas por email vía SMTP ([ADR-0021](adr/0021-alertas-y-estado.md)) se activan configurando `ALERT_SMTP_HOST`, `ALERT_SMTP_USER`, `ALERT_SMTP_PASS` y `ALERT_EMAIL_TO` en hPanel: avisan automáticamente cuando un job entra en `dead` y cuando el total de Odoo no cuadra (`Total distinto`). Mientras no estén configuradas, la app usa `LogNotifier` y sigue siendo recomendable revisar `/status`.

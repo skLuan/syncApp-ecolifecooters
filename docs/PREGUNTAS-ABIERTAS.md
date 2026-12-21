@@ -113,7 +113,7 @@ ADR: [ADR-0011](adr/0011-pedidos-confirmados-y-cancelados.md).
 
 ADR: [ADR-0022](adr/0022-informe-pedidos-fallidos.md).
 
-Respondido el 2026-12-01: no entran en Odoo. El cliente quiere un **informe** de por qué fallan (`viabill_status`). Pendiente para después de la salida a producción.
+✅ **Implementado (2026-12-20):** no entran en Odoo; el informe de solo lectura sin PII está disponible en `scripts/failed-orders-report.ts` (desglose por pasarela, `viabill_status`, mes y semana en `text`/`md`/`csv`/`json`).
 
 **Duda del equipo (2026-12-16):** ¿hace falta entrar en ViaBill para saber qué pasó? Para el informe básico, no: cada pedido ya trae `viabill_status` (`cancelled`, `rejected`, `pending`), y eso sale por la API de WooCommerce. El motivo concreto de un rechazo (scoring de crédito) solo lo tiene ViaBill, y es posible que no lo comparta por privacidad del cliente. El portal de comercio serviría para ver patrones o tasas de aprobación.
 
@@ -123,13 +123,13 @@ ADR: [ADR-0019](adr/0019-catalogo-y-productos-exentos.md).
 
 *Ver JOURNAL 2026-12-04.*
 
-- **Matrícula DGT** (ECO-W53063): está exenta en la web, pero lleva el 21 % en Odoo (H17). ¿Se le quita el impuesto en Odoo?
+- ✅ **Matrícula DGT** (`ECO-W53063`): **resuelto en vivo en `eco-volt.odoo.com` (2026-12-19)** — `product.template #650` actualizado a `19,99 €` con `taxes_id = []` (0 % exento) y validado en `--dry-run` sobre pedidos reales `#57549` y `#57550` (cuadre exacto al céntimo).
 - ✅ **Batería 12V** (57338): sus 6 variaciones ya tienen SKU y existen en Odoo (auditoría del 2026-12-16).
 - Producto **56830** (*Smartgyro Rockway GT 2026*): en la web está en la papelera, con SKU `ECO-W56830`, pero **no existe en Odoo**. Sus 4 pedidos (56835, 56836, 56837 y 56841, todos cancelados) irían a `dead`. Hay que crear `ECO-W56830` en Odoo (activo; la app no busca productos archivados) o no cargar esos pedidos.
 - ✅ **`CARGO`**: ya existe en Odoo (servicio *Cargos adicionales*).
-- **Matrícula DGT**: sigue con el 21 % en Odoo (H17, auditoría del 2026-12-16).
-- Nuevo: las 6 variaciones de **Batería 24V** (57345, en borrador en la web) no existen en Odoo. Hay que crearlas antes de publicarlas.
-- Con la auditoría del 2026-12-16, **0 de 1051 productos publicados irían a `dead`**.
+- Nuevo: las 6 variaciones de **Batería 24V** (57345, en borrador en la web) siguen en `draft` (las nuevas baterías EcoLitio 24V–52V `ECOLITIO-*` ya existen activas en Odoo).
+- ✅ **Etiquetas de pasarela (ADR-0023):** creadas en vivo en `eco-volt.odoo.com` (2026-12-19) en `crm.tag` (`#1 Stripe`, `#2 Klarna`, `#3 ViaBill`, `#4 PayPal`, `#5 Transferencia bancaria`). Pendiente de contabilidad añadir las líneas entrantes `Stripe`, `ViaBill` y `PayPal` en `account.payment.method.line` del diario `Banco` (actualmente solo figura `Transferencia bancaria`).
+- Con la auditoría del 2026-12-16 / 2026-12-19, **0 de 1051 productos publicados irían a `dead`**.
 
 ### 10. Precio del catálogo en pedidos manuales
 

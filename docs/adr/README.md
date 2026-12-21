@@ -30,8 +30,8 @@ Un archivo por decisión, con su **alcance** (qué entra, qué queda fuera y qu�
 | [0018](0018-conciliacion-y-pasarela.md) | Conciliación de pagos y pasarela en Odoo | Propuesta (preguntas 6 y 7) | no | 2026-12-16 |
 | [0019](0019-catalogo-y-productos-exentos.md) | Catálogo: productos que faltan y productos exentos de IVA | Propuesta | sí (H17) | 2026-12-16 |
 | [0020](0020-sincronizacion-stock.md) | Sincronización de stock Odoo → WooCommerce | Propuesta (P1) | no | 2026-12-16 |
-| [0021](0021-alertas-y-estado.md) | Alertas y panel de estado | Propuesta (P1) | no | 2026-12-16 |
-| [0022](0022-informe-pedidos-fallidos.md) | Informe de pedidos fallidos y rechazos de ViaBill | Propuesta (post-producción) | no | 2026-12-16 |
+| [0021](0021-alertas-y-estado.md) | Alertas y panel de estado | Aceptada (implementada) | no | 2026-12-20 |
+| [0022](0022-informe-pedidos-fallidos.md) | Informe de pedidos fallidos y rechazos de ViaBill | Aceptada (implementada) | no | 2026-12-20 |
 | [0023](0023-metodo-de-pago-en-odoo.md) | Método de pago estructurado en el pedido de Odoo | Aceptada (implementada) | no | 2026-12-16 |
 | [0024](0024-registro-del-cobro-y-comisiones.md) | Registro del cobro y comisiones de Stripe | Propuesta | no | 2026-12-16 |
 | [0025](0025-utm-y-origen.md) | Origen de la venta (UTM) en Odoo | Aceptada (implementada) | no | 2026-12-16 |

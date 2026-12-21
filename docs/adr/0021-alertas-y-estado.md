@@ -1,22 +1,26 @@
 # ADR-0021. Alertas y panel de estado
 
-- **Estado:** Propuesta (P1)
-- **Fecha:** 2026-12-16
+- **Estado:** Aceptada (implementada)
+- **Fecha:** 2026-12-20 (propuesta original: 2026-12-16)
 - **Bloquea producción:** no
 
 ## Contexto
 
-Hoy un job que muere solo deja un `ALERTA` en el log (`LogNotifier`, `src/core/notifier.ts`). `GET /status` y el reintento manual ya existen. La subtarea 10 de Notion pide alertas por email.
+Anteriormente un job que moría solo dejaba un `ALERTA` en el log (`LogNotifier`, `src/core/notifier.ts`). `GET /status` y el reintento manual ya existen. La subtarea 10 de Notion pide alertas por email.
 
-## Decisión propuesta
+## Decisión
 
-Un `EmailNotifier` con el SMTP del correo de Hostinger, elegido por configuración. Las variables nuevas van a `src/config.ts`, `.env.example` y `docs/DESPLIEGUE.md`.
+Se implementa `EmailNotifier` + `CompositeNotifier` en `src/core/notifier.ts` apoyado en un cliente SMTP ligero sin dependencias externas (`src/core/smtp.ts`, compatible con TLS implícito en puerto `465` —Hostinger— y `STARTTLS` en `587`, con `AUTH PLAIN` / `AUTH LOGIN` y timeout acotado).
+
+- `createNotifier()` mantiene siempre `LogNotifier` y añade `EmailNotifier` cuando `ALERT_SMTP_HOST` y `ALERT_EMAIL_TO` están configurados en `src/config.ts`.
+- Un error del servidor SMTP se registra en log pero nunca interrumpe el procesador de jobs.
+- `JobProcessor` dispara alerta tanto al pasar un job a `dead` como cuando el destino devuelve un aviso `Total distinto: ...`.
 
 ## Alcance
 
-- **Dentro:** email cuando un job pasa a `dead` y cuando el total no cuadra.
+- **Dentro:** email cuando un job pasa a `dead` y cuando el total no cuadra; variables en `src/config.ts`, `.env.example` y `docs/DESPLIEGUE.md`.
 - **Fuera:** panel web propio; integraciones con Slack u otros.
-- **Pendiente:** cuenta de correo para las alertas y destinatarios.
+- **Pendiente:** cargar en hPanel la cuenta de correo de alertas (`ALERT_SMTP_*`) y destinatarios (`ALERT_EMAIL_TO`).
 
 ## Relacionado
 

@@ -121,6 +121,13 @@ Validadas al arrancar (`src/config.ts`). Si falta una obligatoria, la app no arr
 | `ODOO_PAYMENT_METHODS` | vacío (`{}`) | JSON `pasarela WooCommerce → nombre del método entrante en Odoo` ([ADR-0023](adr/0023-metodo-de-pago-en-odoo.md)), ej. `{"stripe":"Stripe","viabill_official":"ViaBill","ppcp-gateway":"PayPal","bacs":"Transferencia bancaria"}`. `stripe_klarna` hereda `stripe` y lleva etiqueta *Klarna*. Vacío = no fija `preferred_payment_method_line_id` (las etiquetas `tag_ids` sí se aplican) |
 | `STOCK_SYNC_ENABLED` | `false` | Activar solo con `ODOO_CONFIRM_ORDERS=true` (ver [OPERACION.md](OPERACION.md#stock)) |
 | `ODOO_STOCK_LOCATION_ID` | vacío | Vacío = todas las ubicaciones internas |
+| `ALERT_SMTP_HOST` | vacío | Servidor SMTP para alertas por email ([ADR-0021](adr/0021-alertas-y-estado.md)), ej. `smtp.hostinger.com`. Vacío = solo log en consola |
+| `ALERT_SMTP_PORT` | `465` | `465` (TLS implícito en Hostinger) o `587` (STARTTLS) |
+| `ALERT_SMTP_SECURE` | automático (`true` en 465) | `true` = TLS implícito; `false` = STARTTLS |
+| `ALERT_SMTP_USER`, `ALERT_SMTP_PASS` | vacío | Cuenta SMTP de alertas (se validan juntos si se configuran) |
+| `ALERT_EMAIL_FROM` | `ALERT_SMTP_USER` | Remitente de los correos de alerta |
+| `ALERT_EMAIL_TO` | vacío | Destinatarios separados por coma (obligatorio si `ALERT_SMTP_HOST` está activo) |
+| `ALERT_SMTP_TIMEOUT_MS` | `15000` | Tiempo máximo (ms) por envío SMTP para no bloquear `/jobs/run` |
 | `JOBS_BATCH_SIZE` | `20` | Jobs por ejecución de `/jobs/run` |
 | `JOBS_TIME_BUDGET_MS` | `25000` | Tiempo máximo por ejecución |
 | `JOBS_MAX_ATTEMPTS` | `5` | Antes de `dead` |
