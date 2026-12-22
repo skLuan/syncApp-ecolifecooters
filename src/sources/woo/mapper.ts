@@ -1,5 +1,12 @@
 import { PermanentError } from '../../core/errors.js';
-import type { Address, Attribution, ChargeLine, Order, OrderState } from '../../core/model.js';
+import type {
+  Address,
+  Attribution,
+  ChargeLine,
+  Order,
+  OrderState,
+  ShippingMethod,
+} from '../../core/model.js';
 import { type WooAddress, type WooOrder, WooOrderSchema } from './types.js';
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -176,6 +183,13 @@ export function wooOrderToOrder(raw: unknown, opts: WooMapperOptions): Order {
   const shipping = o.shipping_lines
     .filter((s) => s.total !== 0 || s.total_tax !== 0)
     .map((s) => charge(s.method_title || 'Envío', s.total, s.total_tax));
+  const primaryShipping = o.shipping_lines.find((s) => s.method_id || s.method_title);
+  const shippingMethod: ShippingMethod | undefined = primaryShipping
+    ? {
+        id: primaryShipping.method_id.toLowerCase(),
+        title: primaryShipping.method_title || primaryShipping.method_id,
+      }
+    : undefined;
   const fees = o.fee_lines.map((f) => charge(f.name || 'Cargo', f.total, f.total_tax));
   const totalTax = legacy
     ? round2([...lines, ...shipping, ...fees].reduce((s, l) => s + l.totalTax, 0))
@@ -200,6 +214,7 @@ export function wooOrderToOrder(raw: unknown, opts: WooMapperOptions): Order {
     },
     lines,
     shipping,
+    ...(shippingMethod ? { shippingMethod } : {}),
     fees,
     coupons: o.coupon_lines.map((c) => c.code).filter(Boolean),
     payment: {

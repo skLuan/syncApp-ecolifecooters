@@ -146,6 +146,6 @@ ADR: [ADR-0031](adr/0031-flujo-venta-a-factura.md) y los ADR 0023–0032.
 - **Métodos de pago** de Odoo que se usarán para cada pasarela ([ADR-0023](adr/0023-metodo-de-pago-en-odoo.md)).
 - **Consentimiento de marketing:** ¿el checkout de la web tiene una casilla para recibir comunicaciones comerciales? Sin ella no se puede meter a los clientes en listas ([ADR-0032](adr/0032-flujos-posteriores-crm.md)).
 - **Apps de Odoo contratadas:** ¿Marketing por email, Automatización de marketing, Sendcloud u otro conector de transportista? ([ADR-0029](adr/0029-envios.md), [ADR-0032](adr/0032-flujos-posteriores-crm.md)).
-- **Transportista** para los envíos y cómo se gestiona hoy la recogida en tienda ([ADR-0029](adr/0029-envios.md)).
+- **Transportista** para los envíos ([ADR-0029](adr/0029-envios.md)). ✅ *Recogida en tienda (`local_pickup`) ya implementada en v1 (2026-12-21): etiqueta `Recogida en tienda` (`crm.tag #6` en Odoo) + aviso explícito en la nota del pedido.*
 - **BBVA/Redsys:** tasas del TPV virtual, cuota y si incluye Bizum; ¿Stripe se mantiene? ([ADR-0030](adr/0030-pasarela-bbva-redsys.md)).
 - **Diario y comercial por defecto** de los pedidos web (hoy salen con el diario *Página web* y con *Nicolas*).

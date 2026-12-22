@@ -48,6 +48,14 @@ export interface ChargeLine {
   totalTax: number;
 }
 
+/** Método de envío elegido en la tienda (ADR-0029), incluso cuando el porte es 0 € (ej. local_pickup). */
+export interface ShippingMethod {
+  /** ID técnico en la fuente: "flat_rate", "local_pickup", "free_shipping"… */
+  id: string;
+  /** Título visible para el cliente y almacén. */
+  title: string;
+}
+
 export interface Payment {
   /** id técnico de la pasarela: "stripe", "viabill"… */
   method: string;
@@ -87,6 +95,8 @@ export interface Order {
   customer: Customer;
   lines: OrderLine[];
   shipping: ChargeLine[];
+  /** Método de envío seleccionado (ADR-0029), presente aunque no genere línea de cobro ENVIO. */
+  shippingMethod?: ShippingMethod;
   fees: ChargeLine[];
   coupons: string[];
   payment: Payment;

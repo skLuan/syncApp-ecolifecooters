@@ -58,7 +58,14 @@ export const WooOrderSchema = z.object({
     }),
   ),
   shipping_lines: z
-    .array(z.object({ method_title: str, total: money, total_tax: money }))
+    .array(
+      z.object({
+        method_id: str.default(''),
+        method_title: str,
+        total: money,
+        total_tax: money,
+      }),
+    )
     .default([]),
   fee_lines: z.array(z.object({ name: str, total: money, total_tax: money })).default([]),
   coupon_lines: z.array(z.object({ code: str })).default([]),

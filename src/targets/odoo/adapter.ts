@@ -6,6 +6,7 @@ import type {
   Order,
   OrderState,
   Payment,
+  ShippingMethod,
   StockLevel,
 } from '../../core/model.js';
 import type { IdMap } from '../../core/store.js';
@@ -55,6 +56,10 @@ const PAYMENT_TAG_NAMES: Readonly<Record<string, string>> = {
   bacs: 'Transferencia bancaria',
 };
 
+/** ADR-0029: método de recogida en tienda (Cornellà) y etiqueta correspondiente en `crm.tag`. */
+export const LOCAL_PICKUP_METHOD_ID = 'local_pickup';
+export const LOCAL_PICKUP_TAG_NAME = 'Recogida en tienda';
+
 /** `=ilike` trata `%` y `_` como comodines: se escapan para buscar el nombre exacto. */
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -68,6 +73,14 @@ export function toOdooDatetime(iso: string | Date): string {
 
 function fromOdooDatetime(s: string): Date {
   return new Date(`${s.replace(' ', 'T')}Z`);
+}
+
+function formatShippingNote(method: ShippingMethod | undefined): string | null {
+  if (!method || (!method.id && !method.title)) return null;
+  if (method.id === LOCAL_PICKUP_METHOD_ID) {
+    return `Envío: RECOGIDA EN TIENDA — ${method.title} (${method.id})`;
+  }
+  return method.id ? `Envío: ${method.title} (${method.id})` : `Envío: ${method.title}`;
 }
 
 /** Número de nuevo registro: JSON-2 y JSON-RPC pueden devolver id o [id]. */
@@ -164,9 +177,20 @@ export class OdooAdapter implements TargetAdapter {
       ? await this.createDeliveryAddress(partnerId, order.customer.shipping, order.customer)
       : partnerId;
 
-    // Origen de la venta (Seguimiento) y método/etiqueta de pago. Ninguno bloquea el pedido.
+    // Origen de la venta (Seguimiento), método/etiqueta de pago y etiqueta de recogida (ADR-0029).
     const utm = await this.resolveAttribution(order.attribution, warnings);
     const payment = await this.resolvePayment(order.payment, warnings);
+    const pickupTagId = await this.resolveShippingTag(order.shippingMethod, warnings);
+    const allTagIds = [
+      ...new Set([...payment.tagIds, ...(pickupTagId !== undefined ? [pickupTagId] : [])]),
+    ];
+    const orderMeta: Record<string, unknown> = {
+      ...utm,
+      ...(payment.preferredPaymentMethodLineId !== undefined
+        ? { preferred_payment_method_line_id: payment.preferredPaymentMethodLineId }
+        : {}),
+      ...(allTagIds.length ? { tag_ids: [[6, 0, allTagIds]] } : {}),
+    };
 
     // Líneas. Precios SIN IVA: Odoo aplica los impuestos configurados en cada producto.
     const lines: Line[] = order.lines.map((l) => [
@@ -204,10 +228,12 @@ export class OdooAdapter implements TargetAdapter {
       ]);
     }
 
+    const shippingNote = formatShippingNote(order.shippingMethod);
     const note = [
       `Pedido web #${order.number}`,
       `Pasarela: ${order.payment.title || order.payment.method} (${order.payment.method})`,
       order.payment.transactionId ? `Transacción: ${order.payment.transactionId}` : null,
+      shippingNote,
       order.coupons.length ? `Cupones: ${order.coupons.join(', ')}` : null,
       order.customerNote ? `Nota del cliente: ${order.customerNote}` : null,
     ]
@@ -224,8 +250,7 @@ export class OdooAdapter implements TargetAdapter {
           origin: `WooCommerce #${order.number}`,
           date_order: toOdooDatetime(order.createdAt),
           note,
-          ...utm,
-          ...payment,
+          ...orderMeta,
           order_line: lines,
         },
       ],
@@ -440,11 +465,12 @@ export class OdooAdapter implements TargetAdapter {
   private async resolvePayment(
     payment: Payment,
     warnings: string[],
-  ): Promise<Record<string, unknown>> {
+  ): Promise<{ preferredPaymentMethodLineId?: number; tagIds: number[] }> {
     const gateway = payment.method.trim().toLowerCase();
-    if (!gateway) return {};
+    if (!gateway) return { tagIds: [] };
 
-    const vals: Record<string, unknown> = {};
+    let preferredPaymentMethodLineId: number | undefined;
+    const tagIds: number[] = [];
     const hasConfiguredMethods = Object.keys(this.normalizedPaymentMethods).length > 0;
 
     if (hasConfiguredMethods) {
@@ -461,7 +487,7 @@ export class OdooAdapter implements TargetAdapter {
         try {
           const lineId = await this.paymentMethodLineId(methodName);
           if (lineId !== null) {
-            vals.preferred_payment_method_line_id = lineId;
+            preferredPaymentMethodLineId = lineId;
           } else {
             warnings.push(
               `Método de pago "${methodName}" no encontrado en Odoo (account.payment.method.line entrante).`,
@@ -478,15 +504,32 @@ export class OdooAdapter implements TargetAdapter {
       PAYMENT_TAG_NAMES[gateway] ?? this.normalizedPaymentMethods[gateway] ?? payment.method.trim();
     if (tagName) {
       try {
-        const tagId = await this.crmTagId(tagName);
-        vals.tag_ids = [[6, 0, [tagId]]];
+        tagIds.push(await this.crmTagId(tagName));
       } catch (err) {
         if (!(err instanceof PermanentError)) throw err;
         warnings.push(`No se pudo asignar la etiqueta "${tagName}": ${err.message}`);
       }
     }
 
-    return vals;
+    return {
+      ...(preferredPaymentMethodLineId !== undefined ? { preferredPaymentMethodLineId } : {}),
+      tagIds,
+    };
+  }
+
+  /** ADR-0029: etiqueta "Recogida en tienda" si el pedido es `local_pickup`. No bloquea el pedido. */
+  private async resolveShippingTag(
+    shippingMethod: ShippingMethod | undefined,
+    warnings: string[],
+  ): Promise<number | undefined> {
+    if (shippingMethod?.id !== LOCAL_PICKUP_METHOD_ID) return undefined;
+    try {
+      return await this.crmTagId(LOCAL_PICKUP_TAG_NAME);
+    } catch (err) {
+      if (!(err instanceof PermanentError)) throw err;
+      warnings.push(`No se pudo asignar la etiqueta "${LOCAL_PICKUP_TAG_NAME}": ${err.message}`);
+      return undefined;
+    }
   }
 
   private async paymentMethodLineId(name: string): Promise<number | null> {

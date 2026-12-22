@@ -130,6 +130,10 @@ npx tsx scripts/backfill-partner-addresses.ts --apply 2026-11-01 2026-12-17
 # Informe sin datos personales de pedidos fallidos, cancelados y rechazos ViaBill (ADR-0022)
 npx tsx scripts/failed-orders-report.ts 2026-11-01 2026-12-21
 npx tsx scripts/failed-orders-report.ts --from 2026-11-01 --to 2026-12-21 --format md --out informe-fallidos.md
+
+# Auditoría dry-run de ubicaciones internas y stock Odoo ↔ WooCommerce (ADR-0020, solo lectura)
+npx tsx scripts/stock-audit.ts --odoo-only
+npx tsx scripts/stock-audit.ts --location-id 6 --odoo-only --format md --out auditoria-stock.md
 ```
 
 ---
